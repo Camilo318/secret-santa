@@ -24,7 +24,8 @@ export function ExclusionGrid({
       <div className="overflow-x-auto">
         <table className="border-separate border-spacing-1 text-sm">
           <caption className="sr-only">
-            Filas: quién regala. Columnas: a quién. Verde: permitido. Rojo: excluido.
+            Filas: quién regala. Columnas: quién recibe. Verde: permitido. Rojo:
+            excluido.
           </caption>
           <thead>
             <tr>
@@ -35,7 +36,7 @@ export function ExclusionGrid({
                   scope="col"
                   className="max-w-8 p-0 align-bottom font-normal text-muted-foreground"
                 >
-                  <span className="inline-block max-h-28 truncate [writing-mode:vertical-rl] rotate-180">
+                  <span className="inline-block max-h-28 rotate-180 truncate [writing-mode:vertical-rl]">
                     {r.name}
                   </span>
                 </th>
@@ -49,7 +50,8 @@ export function ExclusionGrid({
                   scope="row"
                   className={cn(
                     "max-w-40 truncate pr-2 text-left font-normal",
-                    highlightedIds.has(giver.id) && "font-medium text-destructive",
+                    highlightedIds.has(giver.id) &&
+                      "font-medium text-destructive"
                   )}
                 >
                   {giver.name}
@@ -65,7 +67,11 @@ export function ExclusionGrid({
                       </td>
                     )
                   }
-                  const excluded = isExcluded(exclusionKeys, giver.id, recipient.id)
+                  const excluded = isExcluded(
+                    exclusionKeys,
+                    giver.id,
+                    recipient.id
+                  )
                   return (
                     <td key={recipient.id} className="p-0">
                       <button
@@ -77,10 +83,14 @@ export function ExclusionGrid({
                         onClick={() => onToggle(giver.id, recipient.id)}
                         className={cn(
                           "flex size-8 items-center justify-center rounded-md text-background transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60",
-                          excluded ? "bg-destructive" : "bg-success",
+                          excluded ? "bg-destructive" : "bg-success"
                         )}
                       >
-                        {excluded ? <XIcon className="size-4" /> : <CheckIcon className="size-4" />}
+                        {excluded ? (
+                          <XIcon className="size-4" />
+                        ) : (
+                          <CheckIcon className="size-4" />
+                        )}
                       </button>
                     </td>
                   )
@@ -91,8 +101,9 @@ export function ExclusionGrid({
         </table>
       </div>
       <p className="text-sm text-muted-foreground">
-        Cada fila es quien regala y cada columna a quién. Toca una casilla para permitir o excluir
-        esa pareja; la exclusión aplica en ambos sentidos.
+        Cada fila es quien regala y cada columna quién recibe. Toca una casilla
+        para permitir o excluir esa pareja; la exclusión aplica en ambos
+        sentidos.
       </p>
     </div>
   )

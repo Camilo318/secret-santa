@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import type { AdminEventView, EventDetailsInput, EventView } from "@shared/api"
+import { DrawCard } from "@/components/draw-card"
 import { EventDetailsForm } from "@/components/event-details-form"
 import { ParticipantsCard } from "@/components/participants-card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -102,7 +103,17 @@ export function AdminEventPage() {
 
       {created && <CreatedNotice event={event} token={token} delivery={created.adminLinkDelivery} />}
 
-      <ParticipantsCard eventId={event.id} token={token} view={query.data} />
+      {event.status === "drawn" ? (
+        <>
+          <DrawCard eventId={event.id} token={token} view={query.data} />
+          <ParticipantsCard eventId={event.id} token={token} view={query.data} />
+        </>
+      ) : (
+        <>
+          <ParticipantsCard eventId={event.id} token={token} view={query.data} />
+          <DrawCard eventId={event.id} token={token} view={query.data} />
+        </>
+      )}
       <EventDetailsCard event={event} token={token} />
       <DeleteEventCard event={event} token={token} />
     </PageShell>

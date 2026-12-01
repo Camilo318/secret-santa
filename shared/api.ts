@@ -36,6 +36,8 @@ export type ParticipantView = {
   email: string
   /** Status of the most recent email sent to this Participant. */
   lastDelivery: DeliveryStatus | null
+  /** Whether they have seen their Assignment. Never says what it is. */
+  viewed: boolean
 }
 
 /** Everything the Organizer sees. Never contains Assignments or Wishlists. */
@@ -56,9 +58,23 @@ export type UpdateParticipantInput = {
   email?: string
 }
 
+export const WISHLIST_MAX_LENGTH = 2000
+
+/** What a Participant sees on their own page. */
+export type ParticipantPageView = {
+  event: Omit<EventView, "organizerEmail">
+  me: { name: string; wishlist: string }
+  /** Their Recipient, only once the Event is Drawn. */
+  recipient: { name: string; wishlist: string } | null
+  viewedAt: string | null
+}
+
+export type WishlistInput = { wishlist: string }
+
 export type ApiErrorCode =
   | "unauthorized"
   | "duplicate_name"
   | "duplicate_email"
   | "unknown_participant"
   | "event_drawn"
+  | "not_feasible"

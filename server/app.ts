@@ -4,19 +4,22 @@ import { Hono, type Context } from "hono"
 import { createMiddleware } from "hono/factory"
 import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { z } from "zod"
-import type { ApiErrorCode, CreateEventResponse } from "../shared/api"
+import { WISHLIST_MAX_LENGTH, type ApiErrorCode, type CreateEventResponse } from "../shared/api"
+import { checkFeasibility, draw } from "../shared/draw"
 import { cleanName, emailKey, nameKey } from "../shared/participants"
 import type { Config } from "./config"
 import type { Db } from "./db"
-import { events, participants } from "./db/schema"
+import { assignments, events, participants } from "./db/schema"
 import { deliver } from "./mail/deliveries"
 import type { Mailer } from "./mail/mailer"
-import { adminLinkEmail, invitationEmail } from "./mail/templates"
-import { hashToken, newToken } from "./tokens"
+import { adminLinkEmail, invitationEmail, resultNoticeEmail } from "./mail/templates"
+import { hashToken, newToken, participantLinkToken } from "./tokens"
 import {
+  exclusionsOf,
   findDuplicate,
   findParticipant,
   loadAdminView,
+  loadParticipantView,
   participantIdsOf,
   replaceExclusions,
   type EventRow,
@@ -63,15 +66,25 @@ const updateParticipantBody = z
 
 const exclusionsBody = z.object({ excludedIds: participantIds })
 
+const wishlistBody = z.object({ wishlist: z.string().trim().max(WISHLIST_MAX_LENGTH) })
+
 function fail(c: Context, status: ContentfulStatusCode, error: ApiErrorCode) {
   return c.json({ error }, status)
 }
 
+const bearerToken = (c: Context) => c.req.header("Authorization")?.match(/^Bearer (.+)$/)?.[1]
+
 type AdminEnv = { Variables: { event: EventRow } }
+type ParticipantEnv = { Variables: { event: EventRow; participant: ParticipantRow } }
 
 export function createApp({ db, mailer, config }: Deps) {
+  const linkFor = (participantId: string, version: number) =>
+    participantLinkToken(config.linkSecret, participantId, version)
+  const participantUrl = (participant: ParticipantRow) =>
+    `${config.appUrl}/p#${linkFor(participant.id, participant.linkVersion).token}`
+
   const requireAdmin = createMiddleware<AdminEnv>(async (c, next) => {
-    const token = c.req.header("Authorization")?.match(/^Bearer (.+)$/)?.[1]
+    const token = bearerToken(c)
     const eventId = c.req.param("eventId")
     const event =
       token && eventId
@@ -91,12 +104,35 @@ export function createApp({ db, mailer, config }: Deps) {
     await next()
   })
 
-  const sendInvitation = (event: EventRow, participant: ParticipantRow, token: string) =>
+  const requireParticipant = createMiddleware<ParticipantEnv>(async (c, next) => {
+    const token = bearerToken(c)
+    const participant = token
+      ? db
+          .select()
+          .from(participants)
+          .where(eq(participants.linkTokenHash, hashToken(token)))
+          .get()
+      : undefined
+    if (!participant) return fail(c, 401, "unauthorized")
+    c.set("participant", participant)
+    c.set("event", db.select().from(events).where(eq(events.id, participant.eventId)).get()!)
+    await next()
+  })
+
+  const sendInvitation = (event: EventRow, participant: ParticipantRow) =>
     deliver(
       db,
       mailer,
       { eventId: event.id, participantId: participant.id, kind: "invitation" },
-      invitationEmail(participant.email, participant.name, event, `${config.appUrl}/p#${token}`),
+      invitationEmail(participant.email, participant.name, event, participantUrl(participant)),
+    )
+
+  const sendResultNotice = (event: EventRow, participant: ParticipantRow) =>
+    deliver(
+      db,
+      mailer,
+      { eventId: event.id, participantId: participant.id, kind: "result_notice" },
+      resultNoticeEmail(participant.email, participant.name, event, participantUrl(participant)),
     )
 
   const admin = new Hono<AdminEnv>()
@@ -122,17 +158,18 @@ export function createApp({ db, mailer, config }: Deps) {
         return fail(c, 400, "unknown_participant")
       }
 
-      const { token, hash } = newToken()
+      const id = crypto.randomUUID()
       const participant = db.transaction((tx) => {
         const [row] = tx
           .insert(participants)
           .values({
+            id,
             eventId: event.id,
             name: body.name,
             nameKey: nameKey(body.name),
             email: body.email,
             emailKey: emailKey(body.email),
-            linkTokenHash: hash,
+            linkTokenHash: linkFor(id, 0).hash,
           })
           .returning()
           .all()
@@ -140,7 +177,7 @@ export function createApp({ db, mailer, config }: Deps) {
         return row
       })
 
-      await sendInvitation(event, participant, token)
+      await sendInvitation(event, participant)
       return c.json(loadAdminView(db, event.id), 201)
     })
     .patch(
@@ -160,19 +197,22 @@ export function createApp({ db, mailer, config }: Deps) {
         const duplicate = findDuplicate(db, event.id, body, participant.id)
         if (duplicate) return fail(c, 409, duplicate)
 
-        const rotated = emailChanged ? newToken() : null
+        const linkVersion = participant.linkVersion + 1
         const [updated] = db
           .update(participants)
           .set({
             ...(body.name !== undefined && { name: body.name, nameKey: nameKey(body.name) }),
             ...(body.email !== undefined && { email: body.email, emailKey: emailKey(body.email) }),
-            ...(rotated && { linkTokenHash: rotated.hash }),
+            ...(emailChanged && {
+              linkVersion,
+              linkTokenHash: linkFor(participant.id, linkVersion).hash,
+            }),
           })
           .where(eq(participants.id, participant.id))
           .returning()
           .all()
 
-        if (rotated) await sendInvitation(event, updated, rotated.token)
+        if (emailChanged) await sendInvitation(event, updated)
         return c.json(loadAdminView(db, event.id))
       },
     )
@@ -200,6 +240,54 @@ export function createApp({ db, mailer, config }: Deps) {
         return c.json(loadAdminView(db, event.id))
       },
     )
+    .post("/draw", requireDraft, async (c) => {
+      const eventId = c.get("event").id
+      const people = db.select().from(participants).where(eq(participants.eventId, eventId)).all()
+      const ids = people.map((p) => p.id)
+      const pairs = exclusionsOf(db, eventId)
+      const result = checkFeasibility(ids, pairs).feasible ? draw(ids, pairs) : null
+      if (!result) return fail(c, 409, "not_feasible")
+
+      const drawn = db.transaction((tx) => {
+        const [row] = tx
+          .update(events)
+          .set({ status: "drawn", drawnAt: new Date() })
+          .where(and(eq(events.id, eventId), eq(events.status, "draft")))
+          .returning()
+          .all()
+        if (row) tx.insert(assignments).values(result.map((a) => ({ eventId, ...a }))).run()
+        return row
+      })
+      if (!drawn) return fail(c, 409, "event_drawn")
+
+      await Promise.all(people.map((p) => sendResultNotice(drawn, p)))
+      return c.json(loadAdminView(db, eventId))
+    })
+
+  const me = new Hono<ParticipantEnv>()
+    .use(requireParticipant)
+    .get("/", (c) => {
+      const event = c.get("event")
+      let participant = c.get("participant")
+      if (event.status === "drawn" && !participant.viewedAt) {
+        ;[participant] = db
+          .update(participants)
+          .set({ viewedAt: new Date() })
+          .where(eq(participants.id, participant.id))
+          .returning()
+          .all()
+      }
+      return c.json(loadParticipantView(db, event, participant))
+    })
+    .put("/wishlist", zValidator("json", wishlistBody), (c) => {
+      const [participant] = db
+        .update(participants)
+        .set({ wishlist: c.req.valid("json").wishlist, wishlistUpdatedAt: new Date() })
+        .where(eq(participants.id, c.get("participant").id))
+        .returning()
+        .all()
+      return c.json(loadParticipantView(db, c.get("event"), participant))
+    })
 
   return new Hono()
     .basePath("/api")
@@ -228,6 +316,7 @@ export function createApp({ db, mailer, config }: Deps) {
       return c.json(response, 201)
     })
     .route("/admin/events/:eventId", admin)
+    .route("/me", me)
 }
 
 export type AppType = ReturnType<typeof createApp>

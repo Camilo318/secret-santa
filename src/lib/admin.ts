@@ -27,6 +27,7 @@ const messages: Record<ApiErrorCode, string> = {
   duplicate_email: "Ya hay un participante con ese correo.",
   unknown_participant: "Ese participante ya no existe. Recarga la página.",
   event_drawn: "El sorteo ya se hizo, así que este cambio no está disponible.",
+  not_feasible: "El sorteo no es posible con estos participantes y exclusiones.",
 }
 
 export function errorMessage(error: unknown): string {

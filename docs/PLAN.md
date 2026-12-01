@@ -24,7 +24,7 @@ shared/   pure domain logic, imported by both (web via the @shared alias)
 
 ## Data model (Drizzle, SQLite)
 
-All ids are random text ids. All secret tokens are 32 random bytes (base64url); only their SHA-256 hash is stored, the raw token exists only in emails.
+All ids are random text ids. Only the SHA-256 hash of a secret token is stored; the raw token exists only in emails. Admin Link tokens are 32 random bytes (base64url). Participant Link tokens are derived from `LINK_SECRET` so every email can carry the same link ([ADR 0002](./adr/0002-derived-participant-links.md)).
 
 **events**
 - `id`, `name` (required), `date`, `budget`, `notes` (optional, display only)
@@ -37,7 +37,7 @@ All ids are random text ids. All secret tokens are 32 random bytes (base64url); 
 - `id`, `eventId` → events (cascade delete)
 - `name`, `nameKey` (lowercased, trimmed) — unique per `(eventId, nameKey)`
 - `email`, `emailKey` (lowercased) — unique per `(eventId, emailKey)`
-- `linkTokenHash` (unique) — rotated when the email changes
+- `linkTokenHash` (unique), `linkVersion` — the version is bumped when the email changes, which replaces the link
 - `wishlist` (text), `wishlistUpdatedAt`
 - `viewedAt` — set the first time the Participant sees their Assignment
 - `createdAt`
@@ -110,7 +110,7 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
   - Toggleable Exclusion grid (rows Givers, columns Recipients, green/red, greyed diagonal, clicking toggles both mirrored cells).
   - Feasibility banner, live from `shared/`.
   - Draw button, Reset (with Viewed warning), Delivery Status badges, resend action.
-- `/p#<token>` — Participant page: Wishlist editor; before Draw "the draw hasn't happened yet"; after Draw the Recipient and their Wishlist.
+- `/p#<token>` — Participant page; once loaded, the token is kept in localStorage and the URL becomes `/p/:eventId`: Wishlist editor; before Draw "the draw hasn't happened yet"; after Draw the Recipient and their Wishlist.
 - `/e/:eventId/lost-link` — enter email to get the link again.
 
 ## Email
@@ -124,7 +124,7 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 3. ✅ **Schema** — Drizzle tables and first migration.
 4. ✅ **Create Event + Admin access** — create flow, Admin Link email via Mailpit, admin token auth, edit and delete.
 5. ✅ **Participants and Exclusions** — list editor, grid view, live feasibility, Invitations. While Drawn, adding, removing, Exclusion edits and email changes return `409 event_drawn` until milestone 7.
-6. **Draw and Participant page** — draw endpoint, Result Notices, `/p` page, Wishlist, Viewed.
+6. ✅ **Draw and Participant page** — draw endpoint, Result Notices, `/p` page, Wishlist, Viewed.
 7. **After the Draw** — Late Join, Withdrawal, Reset, email change with link rotation.
 8. **Delivery** — Delivery Status, Resend webhook for bounces, lost-link page with rate limit.
 9. **Production readiness** — verified domain in Resend, deploy target, backups of the SQLite file.

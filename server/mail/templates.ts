@@ -38,6 +38,32 @@ export function invitationEmail(
   }
 }
 
+/** Never names the Recipient: the email may be read over someone's shoulder or forwarded. */
+export function resultNoticeEmail(
+  to: string,
+  participantName: string,
+  event: { name: string; date: string | null; budget: string | null },
+  participantUrl: string,
+): EmailMessage {
+  const details = [
+    event.date && `Fecha del intercambio: ${formatDate(event.date)}.`,
+    event.budget && `Presupuesto: ${event.budget}.`,
+  ].filter((line): line is string => Boolean(line))
+  const paragraphs = [
+    `Hola, ${participantName}:`,
+    `¡Ya se hizo el sorteo del Amigo Secreto "${event.name}"!`,
+    "Entra a tu página para ver a quién le regalas y lo que esa persona escribió en su lista de deseos.",
+    ...details,
+    "Este enlace es solo para ti. No lo compartas.",
+  ]
+  return {
+    to,
+    subject: `Ya tienes Amigo Secreto: ${event.name}`,
+    text: `${paragraphs.join("\n\n")}\n\n${participantUrl}`,
+    html: layout(paragraphs, { label: "Ver a quién le regalo", url: participantUrl }),
+  }
+}
+
 function formatDate(isoDate: string): string {
   return new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00Z`),

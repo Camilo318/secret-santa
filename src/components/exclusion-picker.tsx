@@ -42,7 +42,11 @@ export function ExclusionPicker({ id, options, value, onChange, disabled, ...res
           {(values: string[]) => (
             <Fragment>
               {values.map((v) => (
-                <ComboboxChip key={v} removeLabel={`Quitar a ${names.get(v)}`}>
+                <ComboboxChip
+                  key={v}
+                  showRemove={!disabled}
+                  removeLabel={`Quitar a ${names.get(v)}`}
+                >
                   {names.get(v)}
                 </ComboboxChip>
               ))}

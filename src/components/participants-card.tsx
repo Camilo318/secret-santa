@@ -107,22 +107,40 @@ export function ParticipantsCard({ view, ...ctx }: Props) {
       <CardHeader>
         <CardTitle>Participantes</CardTitle>
         <CardDescription>
-          Cada persona recibe una invitación por correo con su enlace privado. Las exclusiones
-          aplican en ambos sentidos y solo tú las ves.
+          {locked
+            ? "El sorteo ya se hizo, así que las exclusiones no se pueden cambiar."
+            : "Cada persona recibe una invitación por correo con su enlace privado. Las exclusiones aplican en ambos sentidos y solo tú las ves."}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <FeasibilityAlert
-          feasibility={feasibility}
-          participantCount={participants.length}
-          nameOf={nameOf}
-        />
+        {!locked && (
+          <>
+            <FeasibilityAlert
+              feasibility={feasibility}
+              participantCount={participants.length}
+              nameOf={nameOf}
+            />
+            <AddParticipantForm {...ctx} participants={participants} />
+            <Separator />
+          </>
+        )}
 
-        {!locked && <AddParticipantForm {...ctx} participants={participants} />}
-
-        <Separator />
-
-        {participants.length === 0 ? (
+        {locked ? (
+          <div className="flex flex-col gap-3">
+            {participants.map((p) => (
+              <ParticipantRow
+                key={p.id}
+                {...ctx}
+                participant={p}
+                others={participants.filter((o) => o.id !== p.id)}
+                excludedIds={excludedFor(p.id)}
+                highlighted={false}
+                locked
+                onExclusionsChange={() => {}}
+              />
+            ))}
+          </div>
+        ) : participants.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -258,11 +276,19 @@ function AddParticipantForm({
   )
 }
 
-const deliveryBadge: Record<DeliveryStatus, { label: string; variant: "secondary" | "destructive" | "outline" }> = {
+type BadgeStyle = { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
+
+const deliveryBadge: Record<DeliveryStatus, BadgeStyle> = {
   queued: { label: "Enviando…", variant: "outline" },
   sent: { label: "Invitación enviada", variant: "secondary" },
   bounced: { label: "Correo rebotó", variant: "destructive" },
   failed: { label: "Envío falló", variant: "destructive" },
+}
+
+function statusBadge(participant: ParticipantView, drawn: boolean): BadgeStyle | null {
+  if (participant.viewed) return { label: "Ya vio a quién le regala", variant: "default" }
+  if (drawn && participant.lastDelivery === "sent") return { label: "Aviso enviado", variant: "secondary" }
+  return participant.lastDelivery ? deliveryBadge[participant.lastDelivery] : null
 }
 
 function ParticipantRow({
@@ -283,7 +309,7 @@ function ParticipantRow({
 }) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const badge = participant.lastDelivery ? deliveryBadge[participant.lastDelivery] : null
+  const badge = statusBadge(participant, locked)
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">

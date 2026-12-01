@@ -14,7 +14,7 @@ describe("adding Participants", () => {
 
     expect(ana.status).toBe(201)
     expect(ana.body.participants).toEqual([
-      { id: ana.id, name: "Ana", email: "ana@example.com", lastDelivery: "sent" },
+      { id: ana.id, name: "Ana", email: "ana@example.com", lastDelivery: "sent", viewed: false },
     ])
 
     const invitation = sent.at(-1)!
@@ -32,7 +32,13 @@ describe("adding Participants", () => {
     const { organizer } = setup()
     const { add } = await organizer()
     const { body } = await add("Ana")
-    expect(Object.keys(body.participants[0]).sort()).toEqual(["email", "id", "lastDelivery", "name"])
+    expect(Object.keys(body.participants[0]).sort()).toEqual([
+      "email",
+      "id",
+      "lastDelivery",
+      "name",
+      "viewed",
+    ])
     expect(Object.keys(body).sort()).toEqual(["event", "exclusions", "participants"])
   })
 

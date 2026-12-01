@@ -48,6 +48,7 @@ export const participants = sqliteTable(
     email: text("email").notNull(),
     emailKey: text("email_key").notNull(),
     linkTokenHash: text("link_token_hash").notNull().unique(),
+    linkVersion: integer("link_version").notNull().default(0),
     wishlist: text("wishlist").notNull().default(""),
     wishlistUpdatedAt: timestamp("wishlist_updated_at"),
     viewedAt: timestamp("viewed_at"),

@@ -1,9 +1,15 @@
 import { and, asc, eq, isNotNull, ne, or, sql } from "drizzle-orm"
-import type { AdminEventView, ApiErrorCode, DeliveryStatus, EventView } from "../shared/api"
+import type {
+  AdminEventView,
+  ApiErrorCode,
+  DeliveryStatus,
+  EventView,
+  ParticipantPageView,
+} from "../shared/api"
 import { exclusionKey, type ParticipantId } from "../shared/draw"
 import { emailKey, nameKey } from "../shared/participants"
 import type { Db } from "./db"
-import { emailDeliveries, events, exclusions, participants } from "./db/schema"
+import { assignments, emailDeliveries, events, exclusions, participants } from "./db/schema"
 
 export type EventRow = typeof events.$inferSelect
 export type ParticipantRow = typeof participants.$inferSelect
@@ -27,7 +33,12 @@ export function loadAdminView(db: Db, eventId: string): AdminEventView {
   if (!event) throw new Error(`Event ${eventId} not found`)
 
   const people = db
-    .select({ id: participants.id, name: participants.name, email: participants.email })
+    .select({
+      id: participants.id,
+      name: participants.name,
+      email: participants.email,
+      viewedAt: participants.viewedAt,
+    })
     .from(participants)
     .where(eq(participants.eventId, eventId))
     .orderBy(asc(participants.createdAt), sql`rowid`)
@@ -42,16 +53,46 @@ export function loadAdminView(db: Db, eventId: string): AdminEventView {
     .all()
   for (const d of deliveries) lastDelivery.set(d.participantId!, d.status)
 
-  const pairs = db
+  return {
+    event: toEventView(event),
+    participants: people.map(({ viewedAt, ...p }) => ({
+      ...p,
+      lastDelivery: lastDelivery.get(p.id) ?? null,
+      viewed: viewedAt !== null,
+    })),
+    exclusions: exclusionsOf(db, eventId),
+  }
+}
+
+export function exclusionsOf(db: Db, eventId: string): [ParticipantId, ParticipantId][] {
+  return db
     .select({ a: exclusions.participantAId, b: exclusions.participantBId })
     .from(exclusions)
     .where(eq(exclusions.eventId, eventId))
     .all()
+    .map(({ a, b }) => [a, b])
+}
 
+export function loadParticipantView(
+  db: Db,
+  event: EventRow,
+  me: ParticipantRow,
+): ParticipantPageView {
+  const recipient =
+    event.status === "drawn"
+      ? db
+          .select({ name: participants.name, wishlist: participants.wishlist })
+          .from(assignments)
+          .innerJoin(participants, eq(participants.id, assignments.recipientId))
+          .where(and(eq(assignments.eventId, event.id), eq(assignments.giverId, me.id)))
+          .get() ?? null
+      : null
+  const { organizerEmail: _, ...eventView } = toEventView(event)
   return {
-    event: toEventView(event),
-    participants: people.map((p) => ({ ...p, lastDelivery: lastDelivery.get(p.id) ?? null })),
-    exclusions: pairs.map(({ a, b }) => [a, b]),
+    event: eventView,
+    me: { name: me.name, wishlist: me.wishlist },
+    recipient,
+    viewedAt: me.viewedAt?.toISOString() ?? null,
   }
 }
 
