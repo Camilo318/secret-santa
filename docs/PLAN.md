@@ -15,11 +15,12 @@ Terminology follows [CONTEXT.md](../CONTEXT.md). Decisions with lasting trade-of
 Single package, three source roots:
 
 ```
-src/
-  shared/   pure domain logic, imported by both web and server
-  server/   Hono app, Drizzle schema, mailer
-  web/      React SPA
+src/      React SPA (shadcn/ui, base-nova style on Base UI)
+server/   Hono app, Drizzle schema, mailer
+shared/   pure domain logic, imported by both (web via the @shared alias)
 ```
+
+`npm run dev` starts Vite on :5173 and the API on :8787; Vite proxies `/api`. UI copy is Spanish only.
 
 ## Data model (Drizzle, SQLite)
 
@@ -59,7 +60,7 @@ All ids are random text ids. All secret tokens are 32 random bytes (base64url); 
 
 Delivery Status shown to the Organizer is derived: `viewed` if `viewedAt` is set, otherwise the status of the latest delivery for that Participant.
 
-## Shared domain logic (`src/shared`)
+## Shared domain logic (`shared/`)
 
 Pure functions, no I/O, fully unit tested. The browser uses them for live feedback; the server re-runs them as the authority.
 
@@ -71,7 +72,7 @@ Pure functions, no I/O, fully unit tested. The browser uses them for live feedba
   - Same matching algorithm with Givers and each candidate list shuffled by `rng`. Random but not exactly uniform (accepted).
 - `spliceJoin(assignments, newcomer, exclusions, viewed)` → the Assignment `A→B` to turn into `A→N→B`, preferring Givers not yet Viewed; `null` if none is allowed.
 - `spliceWithdraw(assignments, leaving, exclusions)` → `A→X→B` becomes `A→B`; `null` if A and B are excluded (or A = B, which happens when X was in a two-person circle).
-- `validateEvent(...)` — minimum 3 Participants, unique names/emails.
+- The minimum of 3 Participants is enforced by `checkFeasibility`, `draw` and `spliceWithdraw`. Unique names and emails are enforced by the database and the API (milestone 5).
 
 Key tests: the "each row has an option but no solution exists" case, every draw respects Exclusions and is a valid permutation, splices touch exactly one Assignment, withdrawal from a two-person circle requires a Reset.
 
@@ -107,7 +108,7 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 - `/admin/:eventId#<token>` — token read from the URL fragment (never sent in server logs), then kept in localStorage.
   - Participant list with "Can't be paired with…" multi-select (shadcn Command + Popover).
   - Toggleable Exclusion grid (rows Givers, columns Recipients, green/red, greyed diagonal, clicking toggles both mirrored cells).
-  - Feasibility banner, live from `src/shared`.
+  - Feasibility banner, live from `shared/`.
   - Draw button, Reset (with Viewed warning), Delivery Status badges, resend action.
 - `/p#<token>` — Participant page: Wishlist editor; before Draw "the draw hasn't happened yet"; after Draw the Recipient and their Wishlist.
 - `/e/:eventId/lost-link` — enter email to get the link again.
@@ -119,7 +120,7 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 ## Build milestones
 
 1. **Scaffold** — Vite + React + TS + Tailwind + shadcn/ui, Hono server, Drizzle + SQLite, Vitest, one `dev` script running web and API.
-2. **Domain core** — `src/shared` functions and their tests (feasibility, draw, splices).
+2. **Domain core** — `shared/draw.ts` functions and their tests (feasibility, draw, splices).
 3. **Schema** — Drizzle tables and first migration.
 4. **Create Event + Admin access** — create flow, Admin Link email via Mailpit, admin token auth.
 5. **Participants and Exclusions** — list editor, grid view, live feasibility, Invitations.
@@ -130,5 +131,4 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 
 ## Open items
 
-- UI language: Spanish, English, or both.
 - Deploy target for the API and SQLite file (decides where the database lives).
