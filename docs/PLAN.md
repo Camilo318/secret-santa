@@ -115,14 +115,14 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 
 ## Email
 
-`Mailer.send({ to, kind, data })` with templates for Admin Link, Invitation, Result Notice and link resend. A Result Notice never names the Recipient. `MAILER=mailpit` in development (`docker run -p 1025:1025 -p 8025:8025 axllent/mailpit`), `MAILER=resend` in production with a verified sender domain. Email is sent after the database transaction commits.
+`Mailer.send({ to, kind, data })` with templates for Admin Link, Invitation, Result Notice and link resend. A Result Notice never names the Recipient. `MAILER=smtp` (the default) in development, pointing at Mailpit (`brew install mailpit`; started by `npm run dev`, inbox at http://localhost:8025), `MAILER=resend` in production with a verified sender domain. Email is sent after the database transaction commits.
 
 ## Build milestones
 
-1. **Scaffold** — Vite + React + TS + Tailwind + shadcn/ui, Hono server, Drizzle + SQLite, Vitest, one `dev` script running web and API.
-2. **Domain core** — `shared/draw.ts` functions and their tests (feasibility, draw, splices).
-3. **Schema** — Drizzle tables and first migration.
-4. **Create Event + Admin access** — create flow, Admin Link email via Mailpit, admin token auth.
+1. ✅ **Scaffold** — Vite + React + TS + Tailwind + shadcn/ui, Hono server, Drizzle + SQLite, Vitest, one `dev` script running web, API and Mailpit.
+2. ✅ **Domain core** — `shared/draw.ts` functions and their tests (feasibility, draw, splices).
+3. ✅ **Schema** — Drizzle tables and first migration.
+4. ✅ **Create Event + Admin access** — create flow, Admin Link email via Mailpit, admin token auth, edit and delete.
 5. **Participants and Exclusions** — list editor, grid view, live feasibility, Invitations.
 6. **Draw and Participant page** — draw endpoint, Result Notices, `/p` page, Wishlist, Viewed.
 7. **After the Draw** — Late Join, Withdrawal, Reset, email change with link rotation.

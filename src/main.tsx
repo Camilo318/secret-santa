@@ -1,14 +1,30 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { createBrowserRouter, RouterProvider } from "react-router"
 
 import "./index.css"
-import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
+import { Toaster } from "@/components/ui/sonner"
+import { AdminEventPage } from "@/pages/admin-event"
+import { HomePage } from "@/pages/home"
+import { NewEventPage } from "@/pages/new-event"
+
+const router = createBrowserRouter([
+  { path: "/", element: <HomePage /> },
+  { path: "/nuevo", element: <NewEventPage /> },
+  { path: "/admin/:eventId", element: <AdminEventPage /> },
+])
+
+const queryClient = new QueryClient()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
-      <App />
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+        <Toaster />
+      </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>
 )
