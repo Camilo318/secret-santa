@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n web,api,mail -c blue,green,magenta \"vite\" \"tsx watch server/index.ts\" \"mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025\"",
+    "dev": "concurrently -k -n web,api,mail -c blue,green,magenta \"vite\" \"tsx watch --env-file-if-exists=.env --env-file-if-exists=.env.local server/index.ts\" \"mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025\"",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",

@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { MailCheckIcon } from "lucide-react"
 import { useParams } from "react-router"
-import type { ApiErrorCode, JoinPageView, JoinResponse } from "@shared/api"
+import type { ApiErrorCode, JoinPageView, JoinResponse, LostLinkResponse } from "@shared/api"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,26 +12,47 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { api, ApiError } from "@/lib/api"
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-const dateFormat = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone: "UTC" })
+const dateFormat = new Intl.DateTimeFormat("es-CO", {
+  dateStyle: "long",
+  timeZone: "UTC",
+})
 
 const joinErrors: Partial<Record<ApiErrorCode, string>> = {
-  duplicate_name: "Ya hay alguien inscrito con ese nombre. Agrega tu apellido o un apodo.",
+  duplicate_name:
+    "Ya hay alguien inscrito con ese nombre. Agrega tu apellido o un apodo.",
   event_drawn: "El sorteo ya se hizo. Pídele a quien organiza que te agregue.",
   event_full: "Este evento ya alcanzó el máximo de participantes.",
-  rate_limited: "Hay demasiadas inscripciones en este momento. Espera unos minutos e inténtalo de nuevo.",
-  unauthorized: "Este enlace de inscripción ya no funciona. Pide el enlace nuevo a quien organiza.",
+  rate_limited:
+    "Hay demasiadas inscripciones en este momento. Espera unos minutos e inténtalo de nuevo.",
+  unauthorized:
+    "Este enlace de inscripción ya no funciona. Pide el enlace nuevo a quien organiza.",
 }
 
-function joinErrorMessage(error: unknown): string {
-  const code = error instanceof ApiError ? (error.body as { error?: ApiErrorCode } | null)?.error : undefined
-  return (code && joinErrors[code]) ?? "Algo salió mal. Inténtalo de nuevo."
+const lostLinkErrors: Partial<Record<ApiErrorCode, string>> = {
+  ...joinErrors,
+  rate_limited:
+    "Ya pediste tu enlace varias veces. Revisa tu correo, también la carpeta de spam, o inténtalo en una hora.",
+}
+
+function joinErrorMessage(error: unknown, messages = joinErrors): string {
+  const code =
+    error instanceof ApiError
+      ? (error.body as { error?: ApiErrorCode } | null)?.error
+      : undefined
+  return (code && messages[code]) ?? "Algo salió mal. Inténtalo de nuevo."
 }
 
 export function JoinPage() {
@@ -43,10 +64,14 @@ export function JoinPage() {
     queryKey: ["join", eventId, token],
     queryFn: () => api<JoinPageView>(`/join/${eventId}`, { token }),
     enabled: Boolean(token),
-    retry: (count, error) => !(error instanceof ApiError && error.status === 401) && count < 2,
+    retry: (count, error) =>
+      !(error instanceof ApiError && error.status === 401) && count < 2,
   })
 
-  if (!token || (query.error instanceof ApiError && query.error.status === 401)) {
+  if (
+    !token ||
+    (query.error instanceof ApiError && query.error.status === 401)
+  ) {
     return (
       <PageShell>
         <Alert variant="destructive">
@@ -70,7 +95,9 @@ export function JoinPage() {
       <PageShell>
         <Alert variant="destructive">
           <AlertTitle>No pudimos cargar el evento</AlertTitle>
-          <AlertDescription>Revisa tu conexión y recarga la página.</AlertDescription>
+          <AlertDescription>
+            Revisa tu conexión y recarga la página.
+          </AlertDescription>
         </Alert>
       </PageShell>
     )
@@ -78,7 +105,8 @@ export function JoinPage() {
 
   const { event } = query.data
   const facts = [
-    event.date && `Intercambio: ${dateFormat.format(new Date(`${event.date}T00:00:00Z`))}`,
+    event.date &&
+      `Intercambio: ${dateFormat.format(new Date(`${event.date}T00:00:00Z`))}`,
     event.budget && `Presupuesto: ${event.budget}`,
   ].filter(Boolean)
 
@@ -87,7 +115,9 @@ export function JoinPage() {
       <header className="flex flex-col gap-1">
         <p className="text-muted-foreground">Te invitaron al Amigo Secreto</p>
         <h1 className="font-heading text-2xl font-medium">{event.name}</h1>
-        {facts.length > 0 && <p className="text-muted-foreground">{facts.join(" · ")}</p>}
+        {facts.length > 0 && (
+          <p className="text-muted-foreground">{facts.join(" · ")}</p>
+        )}
         {event.notes && <p className="whitespace-pre-wrap">{event.notes}</p>}
       </header>
       {event.status === "drawn" ? (
@@ -98,12 +128,89 @@ export function JoinPage() {
       ) : (
         <JoinForm eventId={eventId} token={token} />
       )}
+      <LostLinkForm eventId={eventId} token={token} />
     </PageShell>
   )
 }
 
 function PageShell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">{children}</main>
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
+      {children}
+    </main>
+  )
+}
+
+function LostLinkForm({ eventId, token }: { eventId: string; token: string }) {
+  const [email, setEmail] = useState("")
+  const [submitted, setSubmitted] = useState(false)
+  const resend = useMutation({
+    mutationFn: (body: { email: string }) =>
+      api<LostLinkResponse>(`/join/${eventId}/resend`, { method: "POST", body, token }),
+  })
+  const emailInvalid = submitted && !EMAIL_PATTERN.test(email.trim())
+
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>¿Perdiste tu enlace?</CardTitle>
+        <CardDescription>
+          Si ya estás en la lista, escribe tu correo y te lo enviamos de nuevo.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            setSubmitted(true)
+            if (!EMAIL_PATTERN.test(email.trim())) return
+            resend.mutate({ email: email.trim() })
+          }}
+        >
+          <FieldGroup>
+            <Field data-invalid={emailInvalid}>
+              <FieldLabel htmlFor="lost-link-email">Tu correo</FieldLabel>
+              <Input
+                id="lost-link-email"
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  resend.reset()
+                }}
+                placeholder="Ej.: ana@correo.com"
+                autoComplete="email"
+                aria-invalid={emailInvalid}
+              />
+              {emailInvalid && <FieldError>Escribe un correo válido.</FieldError>}
+            </Field>
+            {resend.data &&
+              (resend.data.found ? (
+                <Alert>
+                  <MailCheckIcon />
+                  <AlertTitle>Revisa tu correo</AlertTitle>
+                  <AlertDescription>
+                    Te enviamos tu enlace a {resend.variables.email}. Si no lo ves en unos minutos,
+                    revisa la carpeta de spam.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <FieldError>
+                  Ese correo no está en este evento. Revisa que esté bien escrito, o pídele a quien
+                  organiza que te agregue.
+                </FieldError>
+              ))}
+            {resend.error && <FieldError>{joinErrorMessage(resend.error, lostLinkErrors)}</FieldError>}
+            <Button type="submit" variant="outline" disabled={resend.isPending}>
+              {resend.isPending && <Spinner data-icon="inline-start" />}
+              Enviarme mi enlace
+            </Button>
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
+  )
 }
 
 function JoinForm({ eventId, token }: { eventId: string; token: string }) {
@@ -121,7 +228,9 @@ function JoinForm({ eventId, token }: { eventId: string; token: string }) {
       <Alert>
         <MailCheckIcon />
         <AlertTitle>
-          {join.data.result === "registered" ? "¡Listo, ya estás en la lista!" : "Ya estabas en la lista"}
+          {join.data.result === "registered"
+            ? "¡Listo, ya estás en la lista!"
+            : "Ya estabas en la lista"}
         </AlertTitle>
         <AlertDescription>
           {join.data.delivery === "failed"
@@ -139,7 +248,9 @@ function JoinForm({ eventId, token }: { eventId: string; token: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Inscríbete</CardTitle>
-        <CardDescription>Te enviaremos por correo tu enlace personal para participar.</CardDescription>
+        <CardDescription>
+          Te enviaremos por correo tu enlace personal para participar.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -166,7 +277,9 @@ function JoinForm({ eventId, token }: { eventId: string; token: string }) {
               {nameInvalid ? (
                 <FieldError>Escribe tu nombre.</FieldError>
               ) : (
-                <FieldDescription>Así te verá quien te regale.</FieldDescription>
+                <FieldDescription>
+                  Así te verá quien te regale.
+                </FieldDescription>
               )}
             </Field>
             <Field data-invalid={emailInvalid}>
@@ -180,9 +293,13 @@ function JoinForm({ eventId, token }: { eventId: string; token: string }) {
                 autoComplete="email"
                 aria-invalid={emailInvalid}
               />
-              {emailInvalid && <FieldError>Escribe un correo válido.</FieldError>}
+              {emailInvalid && (
+                <FieldError>Escribe un correo válido.</FieldError>
+              )}
             </Field>
-            {join.error && <FieldError>{joinErrorMessage(join.error)}</FieldError>}
+            {join.error && (
+              <FieldError>{joinErrorMessage(join.error)}</FieldError>
+            )}
             <Button type="submit" disabled={join.isPending}>
               {join.isPending && <Spinner data-icon="inline-start" />}
               Inscribirme

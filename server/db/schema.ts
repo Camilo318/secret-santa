@@ -8,6 +8,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
+import type { DeliveryKind, DeliveryStatus } from "../../shared/api"
 
 const id = () =>
   text("id")
@@ -101,6 +102,24 @@ export const assignments = sqliteTable(
   ],
 )
 
+const DELIVERY_KINDS = [
+  "admin_link",
+  "invitation",
+  "result_notice",
+  "link_resend",
+  "assignment_changed",
+  "reset_notice",
+] as const satisfies readonly DeliveryKind[]
+
+const DELIVERY_STATUSES = [
+  "queued",
+  "sent",
+  "delivered",
+  "bounced",
+  "complained",
+  "failed",
+] as const satisfies readonly DeliveryStatus[]
+
 export const emailDeliveries = sqliteTable(
   "email_deliveries",
   {
@@ -112,18 +131,9 @@ export const emailDeliveries = sqliteTable(
       onDelete: "cascade",
     }),
     toEmail: text("to_email").notNull(),
-    kind: text("kind", {
-      enum: [
-        "admin_link",
-        "invitation",
-        "result_notice",
-        "link_resend",
-        "assignment_changed",
-        "reset_notice",
-      ],
-    }).notNull(),
+    kind: text("kind", { enum: DELIVERY_KINDS }).notNull(),
     providerMessageId: text("provider_message_id"),
-    status: text("status", { enum: ["queued", "sent", "bounced", "failed"] })
+    status: text("status", { enum: DELIVERY_STATUSES })
       .notNull()
       .default("queued"),
     createdAt: createdAt(),

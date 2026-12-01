@@ -144,7 +144,7 @@ function DrawAction({ view, ...ctx }: AdminContext & { view: AdminEventView }) {
                   runDraw.mutate(undefined, {
                     onSuccess: (result) => {
                       setOpen(false)
-                      const failed = result.participants.filter((p) => p.lastDelivery === "failed")
+                      const failed = result.participants.filter((p) => p.lastDelivery?.status === "failed")
                       if (failed.length > 0) {
                         toast.warning(
                           `Sorteo hecho, pero no pudimos enviar ${failed.length === 1 ? "1 correo" : `${failed.length} correos`}.`,

@@ -14,7 +14,7 @@ describe("adding Participants", () => {
 
     expect(ana.status).toBe(201)
     expect(ana.body.participants).toEqual([
-      { id: ana.id, name: "Ana", email: "ana@example.com", lastDelivery: "sent", viewed: false, selfRegistered: false },
+      { id: ana.id, name: "Ana", email: "ana@example.com", lastDelivery: { kind: "invitation", status: "sent" }, viewed: false, selfRegistered: false },
     ])
 
     const invitation = sent.at(-1)!

@@ -28,14 +28,23 @@ export type CreateEventResponse = {
   adminLinkDelivery: "sent" | "failed"
 }
 
-export type DeliveryStatus = "queued" | "sent" | "bounced" | "failed"
+/** `sent` means the provider accepted it; `delivered`, `bounced` and `complained` come from its webhook. */
+export type DeliveryStatus = "queued" | "sent" | "delivered" | "bounced" | "complained" | "failed"
+
+export type DeliveryKind =
+  | "admin_link"
+  | "invitation"
+  | "result_notice"
+  | "link_resend"
+  | "assignment_changed"
+  | "reset_notice"
 
 export type ParticipantView = {
   id: ParticipantId
   name: string
   email: string
-  /** Status of the most recent email sent to this Participant. */
-  lastDelivery: DeliveryStatus | null
+  /** The most recent email sent to this Participant. */
+  lastDelivery: { kind: DeliveryKind; status: DeliveryStatus } | null
   /** Whether they have seen their Assignment. Never says what it is. */
   viewed: boolean
   /** Joined through the Join Link rather than being added by the Organizer. */
@@ -57,6 +66,9 @@ export type PublicEventView = Omit<EventView, "organizerEmail">
 export type JoinPageView = { event: PublicEventView }
 
 export type JoinInput = { name: string; email: string }
+
+/** `found: false` when no Participant of the Event has that email. */
+export type LostLinkResponse = { found: boolean }
 
 export type JoinResponse = {
   /** `already_registered`: that email was in the Event, so its Participant Link was emailed again. */

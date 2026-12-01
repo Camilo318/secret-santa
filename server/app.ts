@@ -10,6 +10,7 @@ import {
   type CreateEventResponse,
   type JoinPageView,
   type JoinResponse,
+  type LostLinkResponse,
 } from "../shared/api"
 import { checkFeasibility, draw, spliceJoin, spliceWithdraw } from "../shared/draw"
 import { cleanName, emailKey, MAX_PARTICIPANTS, nameKey } from "../shared/participants"
@@ -26,6 +27,7 @@ import {
   resetNoticeEmail,
   resultNoticeEmail,
 } from "./mail/templates"
+import { applyResendEvent, verifyResendWebhook } from "./mail/webhook"
 import { createRateLimiter } from "./rate-limit"
 import {
   hashToken,
@@ -97,6 +99,8 @@ const updateParticipantBody = z
 
 const joinBody = z.object({ name: participantName, email })
 
+const lostLinkBody = z.object({ email })
+
 const exclusionsBody = z.object({ excludedIds: participantIds })
 
 const wishlistBody = z.object({ wishlist: z.string().trim().max(WISHLIST_MAX_LENGTH) })
@@ -124,6 +128,8 @@ export function createApp({
     joinLinkToken(config.linkSecret, event.id, event.joinVersion)
   const adminView = (eventId: string) => loadAdminView(db, eventId, joinTokenOf)
   const allowJoin = createRateLimiter(joinLimit)
+  const allowResendTo = createRateLimiter({ limit: 3, windowMs: 60 * 60 * 1000 })
+  const allowOrganizerResend = createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 })
 
   type NewParticipant = {
     name: string
@@ -220,6 +226,14 @@ export function createApp({
       mailer,
       { eventId: event.id, participantId: participant.id, kind: "reset_notice" },
       resetNoticeEmail(participant.email, participant.name, event.name, participantUrl(participant)),
+    )
+
+  const sendLinkResend = (event: EventRow, participant: ParticipantRow) =>
+    deliver(
+      db,
+      mailer,
+      { eventId: event.id, participantId: participant.id, kind: "link_resend" },
+      linkResendEmail(participant.email, participant.name, event.name, participantUrl(participant)),
     )
 
   /** The Giver a Splice moved has a new Assignment they have not seen yet. */
@@ -365,6 +379,16 @@ export function createApp({
       await sendAssignmentChanged(event, findParticipant(db, event.id, movedGiverId)!)
       return c.json(adminView(event.id))
     })
+    .post("/participants/:participantId/resend", async (c) => {
+      const event = c.get("event")
+      const participant = findParticipant(db, event.id, c.req.param("participantId"))
+      if (!participant) return fail(c, 404, "unknown_participant")
+      if (!allowOrganizerResend(participant.id)) return fail(c, 429, "rate_limited")
+      await (event.status === "drawn"
+        ? sendResultNotice(event, participant)
+        : sendInvitation(event, participant))
+      return c.json(adminView(event.id))
+    })
     .put(
       "/participants/:participantId/exclusions",
       requireDraft,
@@ -460,12 +484,8 @@ export function createApp({
 
       const existing = findParticipantByEmail(db, event.id, body.email)
       if (existing) {
-        const delivery = await deliver(
-          db,
-          mailer,
-          { eventId: event.id, participantId: existing.id, kind: "link_resend" },
-          linkResendEmail(existing.email, existing.name, event.name, participantUrl(existing)),
-        )
+        if (!allowResendTo(existing.id)) return fail(c, 429, "rate_limited")
+        const delivery = await sendLinkResend(event, existing)
         return c.json({ result: "already_registered", delivery } satisfies JoinResponse)
       }
       if (findDuplicate(db, event.id, { name: body.name })) return fail(c, 409, "duplicate_name")
@@ -476,6 +496,16 @@ export function createApp({
       const participant = insertParticipant(event, { ...body, excludedIds: [], selfRegistered: true })
       const delivery = await sendInvitation(event, participant)
       return c.json({ result: "registered", delivery } satisfies JoinResponse, 201)
+    })
+    // Lost link: works before and after the Draw, for anyone holding the Join Link.
+    .post("/resend", zValidator("json", lostLinkBody), async (c) => {
+      const event = c.get("event")
+      if (!allowJoin(event.id)) return fail(c, 429, "rate_limited")
+      const participant = findParticipantByEmail(db, event.id, c.req.valid("json").email)
+      if (!participant) return c.json({ found: false } satisfies LostLinkResponse)
+      if (!allowResendTo(participant.id)) return fail(c, 429, "rate_limited")
+      await sendLinkResend(event, participant)
+      return c.json({ found: true } satisfies LostLinkResponse)
     })
 
   const me = new Hono<ParticipantEnv>()
@@ -530,6 +560,24 @@ export function createApp({
       return c.json(response, 201)
     })
     .route("/admin/events/:eventId", admin)
+    .post("/webhooks/resend", async (c) => {
+      if (!config.resendWebhookSecret) return c.notFound()
+      const body = await c.req.text()
+      const headers = {
+        id: c.req.header("svix-id"),
+        timestamp: c.req.header("svix-timestamp"),
+        signature: c.req.header("svix-signature"),
+      }
+      if (!verifyResendWebhook(config.resendWebhookSecret, headers, body)) {
+        return fail(c, 400, "unauthorized")
+      }
+      try {
+        applyResendEvent(db, JSON.parse(body))
+      } catch {
+        return c.json({ error: "invalid_payload" }, 400)
+      }
+      return c.json({ ok: true })
+    })
     .route("/me", me)
     .route("/join/:eventId", join)
 }

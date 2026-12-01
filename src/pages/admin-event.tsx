@@ -49,8 +49,8 @@ export function AdminEventPage() {
     queryFn: () => api<AdminEventView>(`/admin/events/${eventId}`, { token }),
     enabled: Boolean(token),
     retry: (count, error) => !(error instanceof ApiError && error.status === 401) && count < 2,
-    // People register through the Join Link while the Organizer has this page open.
-    refetchInterval: (q) => (q.state.data?.event.status === "draft" ? 15_000 : false),
+    // People register, open their links, and emails bounce while the Organizer has this page open.
+    refetchInterval: (q) => (q.state.data?.event.status === "draft" ? 15_000 : 30_000),
   })
 
   useEffect(() => {

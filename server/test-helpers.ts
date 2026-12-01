@@ -7,7 +7,12 @@ import type { EmailMessage, Mailer } from "./mail/mailer"
 export function setup({
   failSending = false,
   joinLimit,
-}: { failSending?: boolean; joinLimit?: { limit: number; windowMs: number } } = {}) {
+  env = {},
+}: {
+  failSending?: boolean
+  joinLimit?: { limit: number; windowMs: number }
+  env?: Record<string, string>
+} = {}) {
   const sent: EmailMessage[] = []
   const mailer: Mailer = {
     async send(message) {
@@ -17,7 +22,7 @@ export function setup({
     },
   }
   const db = createDb(":memory:")
-  const config = loadConfig({ APP_URL: "https://amigo.test" })
+  const config = loadConfig({ APP_URL: "https://amigo.test", ...env })
   const app = createApp({ db, mailer, config, joinLimit })
 
   const request = (method: string, path: string, body?: unknown, token?: string) =>
@@ -56,5 +61,5 @@ export function setup({
     return { eventId, adminToken, call, add }
   }
 
-  return { db, sent, request, createEvent, organizer }
+  return { app, db, sent, request, createEvent, organizer }
 }

@@ -25,3 +25,8 @@ dist-ssr
 
 # Local database
 data/
+
+# Secrets
+.env
+.env.*
+!.env.example

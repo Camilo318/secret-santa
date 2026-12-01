@@ -120,7 +120,7 @@ describe("Result Notices", () => {
 
   it("are recorded as deliveries", async () => {
     const { res } = await drawnEvent()
-    expect(res.body.participants.every((p) => p.lastDelivery === "sent")).toBe(true)
+    expect(res.body.participants.every((p) => p.lastDelivery?.status === "sent")).toBe(true)
   })
 })
 

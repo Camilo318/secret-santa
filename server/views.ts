@@ -2,9 +2,9 @@ import { and, asc, eq, isNotNull, ne, or, sql } from "drizzle-orm"
 import type {
   AdminEventView,
   ApiErrorCode,
-  DeliveryStatus,
   EventView,
   ParticipantPageView,
+  ParticipantView,
   PublicEventView,
 } from "../shared/api"
 import { exclusionKey, type Assignment, type ParticipantId } from "../shared/draw"
@@ -55,14 +55,20 @@ export function loadAdminView(
     .orderBy(asc(participants.createdAt), sql`rowid`)
     .all()
 
-  const lastDelivery = new Map<string, DeliveryStatus>()
+  const lastDelivery = new Map<string, ParticipantView["lastDelivery"]>()
   const deliveries = db
-    .select({ participantId: emailDeliveries.participantId, status: emailDeliveries.status })
+    .select({
+      participantId: emailDeliveries.participantId,
+      kind: emailDeliveries.kind,
+      status: emailDeliveries.status,
+    })
     .from(emailDeliveries)
     .where(and(eq(emailDeliveries.eventId, eventId), isNotNull(emailDeliveries.participantId)))
     .orderBy(asc(emailDeliveries.createdAt), sql`rowid`)
     .all()
-  for (const d of deliveries) lastDelivery.set(d.participantId!, d.status)
+  for (const { participantId, kind, status } of deliveries) {
+    lastDelivery.set(participantId!, { kind, status })
+  }
 
   return {
     event: toEventView(event),

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { MoreHorizontalIcon, UserPlusIcon } from "lucide-react"
 import { toast } from "sonner"
-import type { AdminEventView, DeliveryStatus, ParticipantView } from "@shared/api"
+import type { AdminEventView, DeliveryKind, DeliveryStatus, ParticipantView } from "@shared/api"
 import { checkFeasibility, exclusionKey, toExclusionKeys } from "@shared/draw"
 import { ExclusionGrid } from "@/components/exclusion-grid"
 import { ExclusionPicker } from "@/components/exclusion-picker"
@@ -224,7 +224,7 @@ function AddParticipantForm({
     add.mutate(body, {
       onSuccess: (view) => {
         const added = view.participants.find((p) => p.email === body.email.toLowerCase())
-        if (added?.lastDelivery === "failed") {
+        if (added?.lastDelivery?.status === "failed") {
           toast.warning(`${body.name} quedó en la lista, pero no pudimos enviarle el correo.`)
         } else if (lateJoin) {
           toast.success(
@@ -299,17 +299,35 @@ function AddParticipantForm({
 
 type BadgeStyle = { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
 
-const deliveryBadge: Record<DeliveryStatus, BadgeStyle> = {
-  queued: { label: "Enviando…", variant: "outline" },
-  sent: { label: "Invitación enviada", variant: "secondary" },
-  bounced: { label: "Correo rebotó", variant: "destructive" },
-  failed: { label: "Envío falló", variant: "destructive" },
+const emailName: Record<DeliveryKind, { noun: string; feminine: boolean }> = {
+  admin_link: { noun: "Enlace", feminine: false },
+  invitation: { noun: "Invitación", feminine: true },
+  result_notice: { noun: "Resultado", feminine: false },
+  link_resend: { noun: "Enlace", feminine: false },
+  assignment_changed: { noun: "Aviso de cambio", feminine: false },
+  reset_notice: { noun: "Aviso de nuevo sorteo", feminine: false },
 }
 
-function statusBadge(participant: ParticipantView, drawn: boolean): BadgeStyle | null {
+const problemBadge: Partial<Record<DeliveryStatus, string>> = {
+  bounced: "El correo rebotó",
+  complained: "Lo marcó como spam",
+  failed: "No se pudo enviar",
+}
+
+const hasDeliveryProblem = (participant: ParticipantView) =>
+  !!participant.lastDelivery && participant.lastDelivery.status in problemBadge
+
+function statusBadge(participant: ParticipantView): BadgeStyle | null {
+  const delivery = participant.lastDelivery
+  if (delivery && hasDeliveryProblem(participant)) {
+    return { label: problemBadge[delivery.status]!, variant: "destructive" }
+  }
   if (participant.viewed) return { label: "Ya vio a quién le regala", variant: "default" }
-  if (drawn && participant.lastDelivery === "sent") return { label: "Aviso enviado", variant: "secondary" }
-  return participant.lastDelivery ? deliveryBadge[participant.lastDelivery] : null
+  if (!delivery) return null
+  if (delivery.status === "queued") return { label: "Enviando…", variant: "outline" }
+  const { noun, feminine } = emailName[delivery.kind]
+  const verb = delivery.status === "delivered" ? "entregad" : "enviad"
+  return { label: `${noun} ${verb}${feminine ? "a" : "o"}`, variant: "secondary" }
 }
 
 function ParticipantRow({
@@ -330,7 +348,24 @@ function ParticipantRow({
 }) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const badge = statusBadge(participant, locked)
+  const badge = statusBadge(participant)
+  const resend = useAdminMutation(ctx, () => ({
+    method: "POST",
+    path: `/participants/${participant.id}/resend`,
+  }))
+  const resendLabel = locked ? "Reenviar resultado" : "Reenviar invitación"
+  const handleResend = () =>
+    resend.mutate(undefined, {
+      onSuccess: (view) => {
+        const after = view.participants.find((p) => p.id === participant.id)
+        if (after?.lastDelivery?.status === "failed") {
+          toast.error(`No pudimos enviar el correo a ${participant.email}. Intenta más tarde.`)
+        } else {
+          toast.success(`${locked ? "Resultado" : "Invitación"} reenviado a ${participant.email}`)
+        }
+      },
+      onError: (e) => toast.error(errorMessage(e)),
+    })
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
@@ -357,6 +392,9 @@ function ParticipantRow({
             <DropdownMenuContent align="end">
               <DropdownMenuGroup>
                 <DropdownMenuItem onClick={() => setEditing(true)}>Editar</DropdownMenuItem>
+                <DropdownMenuItem disabled={resend.isPending} onClick={handleResend}>
+                  {resendLabel}
+                </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onClick={() => setRemoving(true)}>
                   {locked ? "Retirar del sorteo" : "Quitar"}
                 </DropdownMenuItem>
@@ -365,6 +403,12 @@ function ParticipantRow({
           </DropdownMenu>
         </div>
       </div>
+      {hasDeliveryProblem(participant) && (
+        <p className="text-destructive">
+          El correo no le llegó. Revisa la dirección con Editar, o pídele que revise su carpeta de
+          spam y usa «{resendLabel}».
+        </p>
+      )}
       {others.length > 0 && (
         <Field>
           <FieldLabel htmlFor={`exclusions-${participant.id}`} className="text-muted-foreground">

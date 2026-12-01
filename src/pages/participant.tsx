@@ -51,8 +51,9 @@ export function ParticipantPage() {
         <Alert variant="destructive">
           <AlertTitle>Enlace no válido</AlertTitle>
           <AlertDescription>
-            Este enlace ya no funciona. Abre el correo más reciente que te llegó del Amigo Secreto o
-            pídele a quien organiza que revise tu correo.
+            Este enlace ya no funciona. Abre el correo más reciente que te llegó del Amigo Secreto.
+            Si no lo encuentras, abre el enlace de inscripción que compartieron en el grupo y pide
+            tu enlace de nuevo, o escríbele a quien organiza.
           </AlertDescription>
         </Alert>
       </PageShell>
