@@ -28,6 +28,8 @@ const messages: Record<ApiErrorCode, string> = {
   unknown_participant: "Ese participante ya no existe. Recarga la página.",
   event_drawn: "El sorteo ya se hizo, así que este cambio no está disponible.",
   not_feasible: "El sorteo no es posible con estos participantes y exclusiones.",
+  event_full: "El evento ya alcanzó el máximo de participantes.",
+  rate_limited: "Demasiados intentos. Espera unos minutos.",
 }
 
 export function errorMessage(error: unknown): string {

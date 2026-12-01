@@ -76,12 +76,19 @@ _Avoid_: Preferences, notes, wishes
 **Admin Link**:
 The private link, emailed to the Organizer, through which they manage an Event.
 
+**Join Link**:
+The shareable link to a Draft Event through which anyone who has it registers themselves as a Participant with their name and email. Closed by the Draw; the Organizer can replace it if it spreads too far.
+_Avoid_: Open invite, public link, invite link
+
+**Self-registered**:
+Said of a Participant who joined through the Join Link rather than being added by the Organizer. Their Exclusions are still set only by the Organizer.
+
 **Participant Link**:
 The private link, emailed only to its Participant, through which they edit their own Wishlist and view only their own Assignment.
 _Avoid_: Token
 
 **Invitation**:
-The email a Participant receives when added to an Event, containing their Participant Link.
+The email a Participant receives when added to an Event or after registering through the Join Link, containing their Participant Link.
 _Avoid_: Invite email, welcome email
 
 **Result Notice**:

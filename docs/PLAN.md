@@ -83,6 +83,8 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 **Public**
 - `POST /api/events` — create Event, email the Admin Link, return `{ eventId, adminToken }` once (stored in localStorage "my events").
 - `POST /api/events/:id/resend-link` `{ email }` — resend that Participant's link; "not found" if absent; rate limited per email and per Event via `email_deliveries`.
+- `GET /api/join/:eventId` (`Authorization: Bearer <joinToken>`) — Event details for the join page.
+- `POST /api/join/:eventId` `{ name, email }` — self-registration; `{ result: "registered" | "already_registered" }`.
 - `POST /api/webhooks/resend` — signed webhook; marks deliveries `sent` / `bounced`.
 
 **Organizer** (`Authorization: Bearer <adminToken>`)
@@ -125,6 +127,7 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 4. ✅ **Create Event + Admin access** — create flow, Admin Link email via Mailpit, admin token auth, edit and delete.
 5. ✅ **Participants and Exclusions** — list editor, grid view, live feasibility, Invitations. While Drawn, adding, removing, Exclusion edits and email changes return `409 event_drawn` until milestone 7.
 6. ✅ **Draw and Participant page** — draw endpoint, Result Notices, `/p` page, Wishlist, Viewed.
+6.5. ✅ **Join Link** — Organizer shares an open link (`/e/:eventId/unirse#<token>`); anyone with it registers with name and email and gets the usual Invitation. No approval; registering with an email already in the Event re-sends that Participant's link; the Draw closes the link; "Cambiar enlace" replaces it; at most `MAX_PARTICIPANTS` (100) per Event and a light per-Event rate limit. Self-registered Participants are tagged for the Organizer, who still sets all Exclusions.
 7. **After the Draw** — Late Join, Withdrawal, Reset, email change with link rotation.
 8. **Delivery** — Delivery Status, Resend webhook for bounces, lost-link page with rate limit.
 9. **Production readiness** — verified domain in Resend, deploy target, backups of the SQLite file.

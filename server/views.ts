@@ -5,6 +5,7 @@ import type {
   DeliveryStatus,
   EventView,
   ParticipantPageView,
+  PublicEventView,
 } from "../shared/api"
 import { exclusionKey, type ParticipantId } from "../shared/draw"
 import { emailKey, nameKey } from "../shared/participants"
@@ -28,7 +29,16 @@ export function toEventView(event: EventRow): EventView {
   }
 }
 
-export function loadAdminView(db: Db, eventId: string): AdminEventView {
+export function toPublicEventView(event: EventRow): PublicEventView {
+  const { organizerEmail: _, ...view } = toEventView(event)
+  return view
+}
+
+export function loadAdminView(
+  db: Db,
+  eventId: string,
+  joinTokenOf: (event: EventRow) => string,
+): AdminEventView {
   const event = db.select().from(events).where(eq(events.id, eventId)).get()
   if (!event) throw new Error(`Event ${eventId} not found`)
 
@@ -38,6 +48,7 @@ export function loadAdminView(db: Db, eventId: string): AdminEventView {
       name: participants.name,
       email: participants.email,
       viewedAt: participants.viewedAt,
+      selfRegistered: participants.selfRegistered,
     })
     .from(participants)
     .where(eq(participants.eventId, eventId))
@@ -61,7 +72,16 @@ export function loadAdminView(db: Db, eventId: string): AdminEventView {
       viewed: viewedAt !== null,
     })),
     exclusions: exclusionsOf(db, eventId),
+    joinToken: event.status === "draft" ? joinTokenOf(event) : null,
   }
+}
+
+export function findParticipantByEmail(db: Db, eventId: string, email: string) {
+  return db
+    .select()
+    .from(participants)
+    .where(and(eq(participants.eventId, eventId), eq(participants.emailKey, emailKey(email))))
+    .get()
 }
 
 export function exclusionsOf(db: Db, eventId: string): [ParticipantId, ParticipantId][] {
@@ -87,9 +107,8 @@ export function loadParticipantView(
           .where(and(eq(assignments.eventId, event.id), eq(assignments.giverId, me.id)))
           .get() ?? null
       : null
-  const { organizerEmail: _, ...eventView } = toEventView(event)
   return {
-    event: eventView,
+    event: toPublicEventView(event),
     me: { name: me.name, wishlist: me.wishlist },
     recipient,
     viewedAt: me.viewedAt?.toISOString() ?? null,

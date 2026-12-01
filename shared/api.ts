@@ -38,6 +38,8 @@ export type ParticipantView = {
   lastDelivery: DeliveryStatus | null
   /** Whether they have seen their Assignment. Never says what it is. */
   viewed: boolean
+  /** Joined through the Join Link rather than being added by the Organizer. */
+  selfRegistered: boolean
 }
 
 /** Everything the Organizer sees. Never contains Assignments or Wishlists. */
@@ -45,6 +47,21 @@ export type AdminEventView = {
   event: EventView
   participants: ParticipantView[]
   exclusions: [ParticipantId, ParticipantId][]
+  /** Token of the Join Link; null once the Draw has closed it. */
+  joinToken: string | null
+}
+
+export type PublicEventView = Omit<EventView, "organizerEmail">
+
+/** What someone holding the Join Link sees before registering. */
+export type JoinPageView = { event: PublicEventView }
+
+export type JoinInput = { name: string; email: string }
+
+export type JoinResponse = {
+  /** `already_registered`: that email was in the Event, so its Participant Link was emailed again. */
+  result: "registered" | "already_registered"
+  delivery: "sent" | "failed"
 }
 
 export type AddParticipantInput = {
@@ -62,7 +79,7 @@ export const WISHLIST_MAX_LENGTH = 2000
 
 /** What a Participant sees on their own page. */
 export type ParticipantPageView = {
-  event: Omit<EventView, "organizerEmail">
+  event: PublicEventView
   me: { name: string; wishlist: string }
   /** Their Recipient, only once the Event is Drawn. */
   recipient: { name: string; wishlist: string } | null
@@ -78,3 +95,5 @@ export type ApiErrorCode =
   | "unknown_participant"
   | "event_drawn"
   | "not_feasible"
+  | "event_full"
+  | "rate_limited"

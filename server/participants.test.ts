@@ -14,7 +14,7 @@ describe("adding Participants", () => {
 
     expect(ana.status).toBe(201)
     expect(ana.body.participants).toEqual([
-      { id: ana.id, name: "Ana", email: "ana@example.com", lastDelivery: "sent", viewed: false },
+      { id: ana.id, name: "Ana", email: "ana@example.com", lastDelivery: "sent", viewed: false, selfRegistered: false },
     ])
 
     const invitation = sent.at(-1)!
@@ -37,9 +37,10 @@ describe("adding Participants", () => {
       "id",
       "lastDelivery",
       "name",
+      "selfRegistered",
       "viewed",
     ])
-    expect(Object.keys(body).sort()).toEqual(["event", "exclusions", "participants"])
+    expect(Object.keys(body).sort()).toEqual(["event", "exclusions", "joinToken", "participants"])
   })
 
   it("rejects a name or email already used in the Event, ignoring case and extra spaces", async () => {

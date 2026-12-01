@@ -29,6 +29,7 @@ export const events = sqliteTable("events", {
   notes: text("notes"),
   organizerEmail: text("organizer_email").notNull(),
   adminTokenHash: text("admin_token_hash").notNull().unique(),
+  joinVersion: integer("join_version").notNull().default(0),
   status: text("status", { enum: ["draft", "drawn"] })
     .notNull()
     .default("draft"),
@@ -49,6 +50,7 @@ export const participants = sqliteTable(
     emailKey: text("email_key").notNull(),
     linkTokenHash: text("link_token_hash").notNull().unique(),
     linkVersion: integer("link_version").notNull().default(0),
+    selfRegistered: integer("self_registered", { mode: "boolean" }).notNull().default(false),
     wishlist: text("wishlist").notNull().default(""),
     wishlistUpdatedAt: timestamp("wishlist_updated_at"),
     viewedAt: timestamp("viewed_at"),

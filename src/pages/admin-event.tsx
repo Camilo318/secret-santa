@@ -6,6 +6,7 @@ import type { AdminEventView, EventDetailsInput, EventView } from "@shared/api"
 import { DrawCard } from "@/components/draw-card"
 import { EventDetailsForm } from "@/components/event-details-form"
 import { ParticipantsCard } from "@/components/participants-card"
+import { ShareInviteCard } from "@/components/share-invite-card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -48,6 +49,8 @@ export function AdminEventPage() {
     queryFn: () => api<AdminEventView>(`/admin/events/${eventId}`, { token }),
     enabled: Boolean(token),
     retry: (count, error) => !(error instanceof ApiError && error.status === 401) && count < 2,
+    // People register through the Join Link while the Organizer has this page open.
+    refetchInterval: (q) => (q.state.data?.event.status === "draft" ? 15_000 : false),
   })
 
   useEffect(() => {
@@ -110,6 +113,14 @@ export function AdminEventPage() {
         </>
       ) : (
         <>
+          {query.data.joinToken && (
+            <ShareInviteCard
+              eventId={event.id}
+              token={token}
+              view={query.data}
+              joinToken={query.data.joinToken}
+            />
+          )}
           <ParticipantsCard eventId={event.id} token={token} view={query.data} />
           <DrawCard eventId={event.id} token={token} view={query.data} />
         </>

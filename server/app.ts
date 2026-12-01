@@ -4,29 +4,55 @@ import { Hono, type Context } from "hono"
 import { createMiddleware } from "hono/factory"
 import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { z } from "zod"
-import { WISHLIST_MAX_LENGTH, type ApiErrorCode, type CreateEventResponse } from "../shared/api"
+import {
+  WISHLIST_MAX_LENGTH,
+  type ApiErrorCode,
+  type CreateEventResponse,
+  type JoinPageView,
+  type JoinResponse,
+} from "../shared/api"
 import { checkFeasibility, draw } from "../shared/draw"
-import { cleanName, emailKey, nameKey } from "../shared/participants"
+import { cleanName, emailKey, MAX_PARTICIPANTS, nameKey } from "../shared/participants"
 import type { Config } from "./config"
 import type { Db } from "./db"
 import { assignments, events, participants } from "./db/schema"
 import { deliver } from "./mail/deliveries"
 import type { Mailer } from "./mail/mailer"
-import { adminLinkEmail, invitationEmail, resultNoticeEmail } from "./mail/templates"
-import { hashToken, newToken, participantLinkToken } from "./tokens"
+import {
+  adminLinkEmail,
+  invitationEmail,
+  linkResendEmail,
+  resultNoticeEmail,
+} from "./mail/templates"
+import { createRateLimiter } from "./rate-limit"
+import {
+  hashToken,
+  joinLinkToken,
+  newToken,
+  participantLinkToken,
+  tokensMatch,
+} from "./tokens"
 import {
   exclusionsOf,
   findDuplicate,
   findParticipant,
+  findParticipantByEmail,
   loadAdminView,
   loadParticipantView,
   participantIdsOf,
   replaceExclusions,
+  toPublicEventView,
   type EventRow,
   type ParticipantRow,
 } from "./views"
 
-export type Deps = { db: Db; mailer: Mailer; config: Config }
+export type Deps = {
+  db: Db
+  mailer: Mailer
+  config: Config
+  /** Registrations through one Event's Join Link allowed per window. */
+  joinLimit?: { limit: number; windowMs: number }
+}
 
 const optionalText = (max: number) =>
   z
@@ -46,7 +72,7 @@ const eventDetails = z.object({
   notes: optionalText(1000),
 })
 
-const email = z.email().trim().toLowerCase().max(200)
+const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
 
 const createEventBody = eventDetails.extend({ organizerEmail: email })
 
@@ -64,6 +90,8 @@ const updateParticipantBody = z
   .object({ name: participantName.optional(), email: email.optional() })
   .refine((v) => v.name !== undefined || v.email !== undefined)
 
+const joinBody = z.object({ name: participantName, email })
+
 const exclusionsBody = z.object({ excludedIds: participantIds })
 
 const wishlistBody = z.object({ wishlist: z.string().trim().max(WISHLIST_MAX_LENGTH) })
@@ -77,11 +105,45 @@ const bearerToken = (c: Context) => c.req.header("Authorization")?.match(/^Beare
 type AdminEnv = { Variables: { event: EventRow } }
 type ParticipantEnv = { Variables: { event: EventRow; participant: ParticipantRow } }
 
-export function createApp({ db, mailer, config }: Deps) {
+export function createApp({
+  db,
+  mailer,
+  config,
+  joinLimit = { limit: 30, windowMs: 10 * 60 * 1000 },
+}: Deps) {
   const linkFor = (participantId: string, version: number) =>
     participantLinkToken(config.linkSecret, participantId, version)
   const participantUrl = (participant: ParticipantRow) =>
     `${config.appUrl}/p#${linkFor(participant.id, participant.linkVersion).token}`
+  const joinTokenOf = (event: EventRow) =>
+    joinLinkToken(config.linkSecret, event.id, event.joinVersion)
+  const adminView = (eventId: string) => loadAdminView(db, eventId, joinTokenOf)
+  const allowJoin = createRateLimiter(joinLimit)
+
+  const insertParticipant = (
+    event: EventRow,
+    input: { name: string; email: string; excludedIds: string[]; selfRegistered: boolean },
+  ) => {
+    const id = crypto.randomUUID()
+    return db.transaction((tx) => {
+      const [row] = tx
+        .insert(participants)
+        .values({
+          id,
+          eventId: event.id,
+          name: input.name,
+          nameKey: nameKey(input.name),
+          email: input.email,
+          emailKey: emailKey(input.email),
+          linkTokenHash: linkFor(id, 0).hash,
+          selfRegistered: input.selfRegistered,
+        })
+        .returning()
+        .all()
+      replaceExclusions(tx, event.id, row.id, input.excludedIds)
+      return row
+    })
+  }
 
   const requireAdmin = createMiddleware<AdminEnv>(async (c, next) => {
     const token = bearerToken(c)
@@ -137,11 +199,11 @@ export function createApp({ db, mailer, config }: Deps) {
 
   const admin = new Hono<AdminEnv>()
     .use(requireAdmin)
-    .get("/", (c) => c.json(loadAdminView(db, c.get("event").id)))
+    .get("/", (c) => c.json(adminView(c.get("event").id)))
     .patch("/", zValidator("json", eventDetails), (c) => {
       const eventId = c.get("event").id
       db.update(events).set(c.req.valid("json")).where(eq(events.id, eventId)).run()
-      return c.json(loadAdminView(db, eventId))
+      return c.json(adminView(eventId))
     })
     .delete("/", (c) => {
       db.delete(events).where(eq(events.id, c.get("event").id)).run()
@@ -157,28 +219,11 @@ export function createApp({ db, mailer, config }: Deps) {
       if (!body.excludedIds.every((id) => known.has(id))) {
         return fail(c, 400, "unknown_participant")
       }
+      if (known.size >= MAX_PARTICIPANTS) return fail(c, 409, "event_full")
 
-      const id = crypto.randomUUID()
-      const participant = db.transaction((tx) => {
-        const [row] = tx
-          .insert(participants)
-          .values({
-            id,
-            eventId: event.id,
-            name: body.name,
-            nameKey: nameKey(body.name),
-            email: body.email,
-            emailKey: emailKey(body.email),
-            linkTokenHash: linkFor(id, 0).hash,
-          })
-          .returning()
-          .all()
-        replaceExclusions(tx, event.id, row.id, body.excludedIds)
-        return row
-      })
-
+      const participant = insertParticipant(event, { ...body, selfRegistered: false })
       await sendInvitation(event, participant)
-      return c.json(loadAdminView(db, event.id), 201)
+      return c.json(adminView(event.id), 201)
     })
     .patch(
       "/participants/:participantId",
@@ -213,7 +258,7 @@ export function createApp({ db, mailer, config }: Deps) {
           .all()
 
         if (emailChanged) await sendInvitation(event, updated)
-        return c.json(loadAdminView(db, event.id))
+        return c.json(adminView(event.id))
       },
     )
     .delete("/participants/:participantId", requireDraft, (c) => {
@@ -221,7 +266,7 @@ export function createApp({ db, mailer, config }: Deps) {
       const participant = findParticipant(db, event.id, c.req.param("participantId"))
       if (!participant) return fail(c, 404, "unknown_participant")
       db.delete(participants).where(eq(participants.id, participant.id)).run()
-      return c.json(loadAdminView(db, event.id))
+      return c.json(adminView(event.id))
     })
     .put(
       "/participants/:participantId/exclusions",
@@ -237,7 +282,7 @@ export function createApp({ db, mailer, config }: Deps) {
           return fail(c, 400, "unknown_participant")
         }
         db.transaction((tx) => replaceExclusions(tx, event.id, participant.id, excludedIds))
-        return c.json(loadAdminView(db, event.id))
+        return c.json(adminView(event.id))
       },
     )
     .post("/draw", requireDraft, async (c) => {
@@ -261,7 +306,55 @@ export function createApp({ db, mailer, config }: Deps) {
       if (!drawn) return fail(c, 409, "event_drawn")
 
       await Promise.all(people.map((p) => sendResultNotice(drawn, p)))
-      return c.json(loadAdminView(db, eventId))
+      return c.json(adminView(eventId))
+    })
+    .post("/join-link/rotate", requireDraft, (c) => {
+      const event = c.get("event")
+      db.update(events)
+        .set({ joinVersion: event.joinVersion + 1 })
+        .where(eq(events.id, event.id))
+        .run()
+      return c.json(adminView(event.id))
+    })
+
+  const requireJoinLink = createMiddleware<AdminEnv>(async (c, next) => {
+    const token = bearerToken(c)
+    const eventId = c.req.param("eventId")
+    const event = eventId ? db.select().from(events).where(eq(events.id, eventId)).get() : undefined
+    if (!token || !event || !tokensMatch(token, joinTokenOf(event))) {
+      return fail(c, 401, "unauthorized")
+    }
+    c.set("event", event)
+    await next()
+  })
+
+  const join = new Hono<AdminEnv>()
+    .use(requireJoinLink)
+    .get("/", (c) => c.json({ event: toPublicEventView(c.get("event")) } satisfies JoinPageView))
+    .post("/", zValidator("json", joinBody), async (c) => {
+      const event = c.get("event")
+      if (event.status === "drawn") return fail(c, 409, "event_drawn")
+      if (!allowJoin(event.id)) return fail(c, 429, "rate_limited")
+      const body = c.req.valid("json")
+
+      const existing = findParticipantByEmail(db, event.id, body.email)
+      if (existing) {
+        const delivery = await deliver(
+          db,
+          mailer,
+          { eventId: event.id, participantId: existing.id, kind: "link_resend" },
+          linkResendEmail(existing.email, existing.name, event.name, participantUrl(existing)),
+        )
+        return c.json({ result: "already_registered", delivery } satisfies JoinResponse)
+      }
+      if (findDuplicate(db, event.id, { name: body.name })) return fail(c, 409, "duplicate_name")
+      if (participantIdsOf(db, event.id).size >= MAX_PARTICIPANTS) {
+        return fail(c, 409, "event_full")
+      }
+
+      const participant = insertParticipant(event, { ...body, excludedIds: [], selfRegistered: true })
+      const delivery = await sendInvitation(event, participant)
+      return c.json({ result: "registered", delivery } satisfies JoinResponse, 201)
     })
 
   const me = new Hono<ParticipantEnv>()
@@ -317,6 +410,7 @@ export function createApp({ db, mailer, config }: Deps) {
     })
     .route("/admin/events/:eventId", admin)
     .route("/me", me)
+    .route("/join/:eventId", join)
 }
 
 export type AppType = ReturnType<typeof createApp>

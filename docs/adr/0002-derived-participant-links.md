@@ -9,3 +9,4 @@ Rejected alternatives: issuing a new link with every email (it would break the I
 - `LINK_SECRET` is required in production. Changing it invalidates every Participant Link already emailed.
 - Replacing a link (when the email changes) means bumping `participants.link_version`; the old link stops working immediately.
 - Admin Links stay random: they are emailed only once, when the Event is created.
+- Join Links use the same scheme (`eventId + joinVersion`), because the Organizer must be able to copy the link again at any time. "Cambiar enlace" bumps `events.join_version`.

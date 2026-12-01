@@ -109,7 +109,7 @@ export function ParticipantsCard({ view, ...ctx }: Props) {
         <CardDescription>
           {locked
             ? "El sorteo ya se hizo, así que las exclusiones no se pueden cambiar."
-            : "Cada persona recibe una invitación por correo con su enlace privado. Las exclusiones aplican en ambos sentidos y solo tú las ves."}
+            : "También puedes agregar a alguien tú mismo. Cada persona recibe una invitación por correo con su enlace privado. Las exclusiones aplican en ambos sentidos y solo tú las ves."}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -147,7 +147,9 @@ export function ParticipantsCard({ view, ...ctx }: Props) {
                 <UserPlusIcon />
               </EmptyMedia>
               <EmptyTitle>Aún no hay participantes</EmptyTitle>
-              <EmptyDescription>Agrega a las personas que van a participar.</EmptyDescription>
+              <EmptyDescription>
+                Comparte la invitación para que se inscriban, o agrégalos tú.
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -319,6 +321,11 @@ function ParticipantRow({
             {participant.name}
           </span>
           <span className="truncate text-muted-foreground">{participant.email}</span>
+          {participant.selfRegistered && (
+            <Badge variant="outline" className="mt-1">
+              Se inscribió con el enlace
+            </Badge>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}

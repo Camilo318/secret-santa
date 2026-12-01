@@ -64,6 +64,25 @@ export function resultNoticeEmail(
   }
 }
 
+export function linkResendEmail(
+  to: string,
+  participantName: string,
+  eventName: string,
+  participantUrl: string,
+): EmailMessage {
+  const paragraphs = [
+    `Hola, ${participantName}:`,
+    `Ya estabas en la lista del Amigo Secreto "${eventName}". Este es tu enlace personal, por si lo perdiste.`,
+    "Este enlace es solo para ti. No lo compartas.",
+  ]
+  return {
+    to,
+    subject: `Tu enlace del Amigo Secreto: ${eventName}`,
+    text: `${paragraphs.join("\n\n")}\n\n${participantUrl}`,
+    html: layout(paragraphs, { label: "Abrir mi página", url: participantUrl }),
+  }
+}
+
 function formatDate(isoDate: string): string {
   return new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00Z`),

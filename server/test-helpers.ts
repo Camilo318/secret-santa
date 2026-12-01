@@ -4,7 +4,10 @@ import { loadConfig } from "./config"
 import { createDb } from "./db"
 import type { EmailMessage, Mailer } from "./mail/mailer"
 
-export function setup({ failSending = false } = {}) {
+export function setup({
+  failSending = false,
+  joinLimit,
+}: { failSending?: boolean; joinLimit?: { limit: number; windowMs: number } } = {}) {
   const sent: EmailMessage[] = []
   const mailer: Mailer = {
     async send(message) {
@@ -15,7 +18,7 @@ export function setup({ failSending = false } = {}) {
   }
   const db = createDb(":memory:")
   const config = loadConfig({ APP_URL: "https://amigo.test" })
-  const app = createApp({ db, mailer, config })
+  const app = createApp({ db, mailer, config, joinLimit })
 
   const request = (method: string, path: string, body?: unknown, token?: string) =>
     app.request(`/api${path}`, {

@@ -53,7 +53,7 @@ describe("the Draw", () => {
 
   it("never tells the Organizer who gives to whom", async () => {
     const { res } = await drawnEvent()
-    expect(Object.keys(res.body).sort()).toEqual(["event", "exclusions", "participants"])
+    expect(Object.keys(res.body).sort()).toEqual(["event", "exclusions", "joinToken", "participants"])
     expect(JSON.stringify(res.body)).not.toMatch(/recipient|giver|wishlist/i)
   })
 

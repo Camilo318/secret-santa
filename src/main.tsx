@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { Toaster } from "@/components/ui/sonner"
 import { AdminEventPage } from "@/pages/admin-event"
 import { HomePage } from "@/pages/home"
+import { JoinPage } from "@/pages/join"
 import { NewEventPage } from "@/pages/new-event"
 import { ParticipantPage } from "@/pages/participant"
 
@@ -16,6 +17,7 @@ const router = createBrowserRouter([
   { path: "/nuevo", element: <NewEventPage /> },
   { path: "/admin/:eventId", element: <AdminEventPage /> },
   { path: "/p/:eventId?", element: <ParticipantPage /> },
+  { path: "/e/:eventId/unirse", element: <JoinPage /> },
 ])
 
 const queryClient = new QueryClient()
