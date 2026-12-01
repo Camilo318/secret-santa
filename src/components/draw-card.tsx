@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CheckCheckIcon, ShuffleIcon } from "lucide-react"
+import { CheckCheckIcon, RotateCcwIcon, ShuffleIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { AdminEventView } from "@shared/api"
 import { checkFeasibility } from "@shared/draw"
@@ -44,16 +44,64 @@ export function DrawCard({ view, ...ctx }: AdminContext & { view: AdminEventView
             Cada participante recibió un correo para ver a quién le regala. Tú no puedes verlo.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col items-start gap-3">
           {viewed === participants.length
             ? "Todos ya vieron a quién le regalan."
             : `${viewed} de ${participants.length} ya vieron a quién le regalan.`}
+          <ResetAction {...ctx} viewed={viewed} />
         </CardContent>
       </Card>
     )
   }
 
   return <DrawAction {...ctx} view={view} />
+}
+
+function ResetAction({ viewed, ...ctx }: AdminContext & { viewed: number }) {
+  const [open, setOpen] = useState(false)
+  const reset = useAdminMutation(ctx, () => ({ method: "POST", path: "/reset" }))
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger render={<Button variant="outline" />}>
+        <RotateCcwIcon data-icon="inline-start" />
+        Reiniciar sorteo
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Reiniciar el sorteo?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Se borran todos los resultados y el evento vuelve a borrador para que cambies
+            participantes o exclusiones y sortees de nuevo.{" "}
+            {viewed === 0
+              ? "Nadie ha visto su resultado todavía."
+              : viewed === 1
+                ? "1 persona ya vio a quién le regalaba; le avisaremos por correo que ese resultado ya no vale."
+                : `${viewed} personas ya vieron a quién les regalaban; les avisaremos por correo que ese resultado ya no vale.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={reset.isPending}
+            onClick={() =>
+              reset.mutate(undefined, {
+                onSuccess: () => {
+                  setOpen(false)
+                  toast.success("Sorteo reiniciado. El evento volvió a borrador.")
+                },
+                onError: (e) => toast.error(errorMessage(e)),
+              })
+            }
+          >
+            {reset.isPending && <Spinner data-icon="inline-start" />}
+            Reiniciar
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
 }
 
 function DrawAction({ view, ...ctx }: AdminContext & { view: AdminEventView }) {

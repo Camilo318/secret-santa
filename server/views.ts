@@ -7,14 +7,14 @@ import type {
   ParticipantPageView,
   PublicEventView,
 } from "../shared/api"
-import { exclusionKey, type ParticipantId } from "../shared/draw"
+import { exclusionKey, type Assignment, type ParticipantId } from "../shared/draw"
 import { emailKey, nameKey } from "../shared/participants"
 import type { Db } from "./db"
 import { assignments, emailDeliveries, events, exclusions, participants } from "./db/schema"
 
 export type EventRow = typeof events.$inferSelect
 export type ParticipantRow = typeof participants.$inferSelect
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
 export function toEventView(event: EventRow): EventView {
   return {
@@ -74,6 +74,18 @@ export function loadAdminView(
     exclusions: exclusionsOf(db, eventId),
     joinToken: event.status === "draft" ? joinTokenOf(event) : null,
   }
+}
+
+export function assignmentsOf(db: Db, eventId: string): Assignment[] {
+  return db
+    .select({ giverId: assignments.giverId, recipientId: assignments.recipientId })
+    .from(assignments)
+    .where(eq(assignments.eventId, eventId))
+    .all()
+}
+
+export function participantsOf(db: Db, eventId: string): ParticipantRow[] {
+  return db.select().from(participants).where(eq(participants.eventId, eventId)).all()
 }
 
 export function findParticipantByEmail(db: Db, eventId: string, email: string) {

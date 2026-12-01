@@ -113,7 +113,14 @@ export const emailDeliveries = sqliteTable(
     }),
     toEmail: text("to_email").notNull(),
     kind: text("kind", {
-      enum: ["admin_link", "invitation", "result_notice", "link_resend"],
+      enum: [
+        "admin_link",
+        "invitation",
+        "result_notice",
+        "link_resend",
+        "assignment_changed",
+        "reset_notice",
+      ],
     }).notNull(),
     providerMessageId: text("provider_message_id"),
     status: text("status", { enum: ["queued", "sent", "bounced", "failed"] })

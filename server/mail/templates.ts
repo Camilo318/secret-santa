@@ -83,6 +83,47 @@ export function linkResendEmail(
   }
 }
 
+/** Sent to the one Giver a Late Join or Withdrawal Splice moved. Never names the new Recipient. */
+export function assignmentChangedEmail(
+  to: string,
+  participantName: string,
+  eventName: string,
+  participantUrl: string,
+): EmailMessage {
+  const paragraphs = [
+    `Hola, ${participantName}:`,
+    `Hubo un cambio de participantes en el Amigo Secreto "${eventName}" y ahora le regalas a otra persona.`,
+    "Entra a tu página para ver a quién le regalas ahora y su lista de deseos.",
+    "Este enlace es solo para ti. No lo compartas.",
+  ]
+  return {
+    to,
+    subject: `Cambió tu Amigo Secreto: ${eventName}`,
+    text: `${paragraphs.join("\n\n")}\n\n${participantUrl}`,
+    html: layout(paragraphs, { label: "Ver a quién le regalo ahora", url: participantUrl }),
+  }
+}
+
+/** Sent on Reset to Participants who had already Viewed, so nobody shops for a stale Assignment. */
+export function resetNoticeEmail(
+  to: string,
+  participantName: string,
+  eventName: string,
+  participantUrl: string,
+): EmailMessage {
+  const paragraphs = [
+    `Hola, ${participantName}:`,
+    `Quien organiza el Amigo Secreto "${eventName}" reinició el sorteo. La persona que te había tocado ya no vale, así que no le compres nada todavía.`,
+    "Te avisaremos por correo cuando se haga el nuevo sorteo. Tu lista de deseos se mantiene.",
+  ]
+  return {
+    to,
+    subject: `Se reinició el sorteo: ${eventName}`,
+    text: `${paragraphs.join("\n\n")}\n\n${participantUrl}`,
+    html: layout(paragraphs, { label: "Abrir mi página", url: participantUrl }),
+  }
+}
+
 function formatDate(isoDate: string): string {
   return new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00Z`),

@@ -47,7 +47,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
@@ -108,7 +114,7 @@ export function ParticipantsCard({ view, ...ctx }: Props) {
         <CardTitle>Participantes</CardTitle>
         <CardDescription>
           {locked
-            ? "El sorteo ya se hizo, así que las exclusiones no se pueden cambiar."
+            ? "El sorteo ya se hizo. Puedes sumar o retirar a alguien cambiando un solo resultado; las exclusiones existentes ya no se pueden cambiar."
             : "También puedes agregar a alguien tú mismo. Cada persona recibe una invitación por correo con su enlace privado. Las exclusiones aplican en ambos sentidos y solo tú las ves."}
         </CardDescription>
       </CardHeader>
@@ -127,6 +133,8 @@ export function ParticipantsCard({ view, ...ctx }: Props) {
 
         {locked ? (
           <div className="flex flex-col gap-3">
+            <AddParticipantForm {...ctx} participants={participants} lateJoin />
+            <Separator />
             {participants.map((p) => (
               <ParticipantRow
                 key={p.id}
@@ -190,8 +198,9 @@ export function ParticipantsCard({ view, ...ctx }: Props) {
 
 function AddParticipantForm({
   participants,
+  lateJoin = false,
   ...ctx
-}: AdminContext & { participants: ParticipantView[] }) {
+}: AdminContext & { participants: ParticipantView[]; lateJoin?: boolean }) {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [excludedIds, setExcludedIds] = useState<string[]>([])
@@ -216,7 +225,11 @@ function AddParticipantForm({
       onSuccess: (view) => {
         const added = view.participants.find((p) => p.email === body.email.toLowerCase())
         if (added?.lastDelivery === "failed") {
-          toast.warning(`${body.name} quedó agregado, pero no pudimos enviarle la invitación.`)
+          toast.warning(`${body.name} quedó en la lista, pero no pudimos enviarle el correo.`)
+        } else if (lateJoin) {
+          toast.success(
+            `${body.name} se sumó al sorteo. Le enviamos su resultado, y avisamos a la única persona cuyo resultado cambió.`,
+          )
         } else {
           toast.success(`Invitación enviada a ${body.email}`)
         }
@@ -231,6 +244,12 @@ function AddParticipantForm({
   return (
     <form onSubmit={handleSubmit} noValidate>
       <FieldGroup>
+        {lateJoin && (
+          <FieldDescription>
+            ¿Llegó alguien tarde? Súmalo sin repetir el sorteo: solo cambia a quién le regala una
+            persona, y le avisamos por correo.
+          </FieldDescription>
+        )}
         <Field data-invalid={nameInvalid}>
           <FieldLabel htmlFor="participant-name">Nombre</FieldLabel>
           <Input
@@ -270,7 +289,7 @@ function AddParticipantForm({
         <Field orientation="horizontal">
           <Button type="submit" disabled={add.isPending}>
             {add.isPending ? <Spinner data-icon="inline-start" /> : <UserPlusIcon data-icon="inline-start" />}
-            Agregar e invitar
+            {lateJoin ? "Sumar al sorteo" : "Agregar e invitar"}
           </Button>
         </Field>
       </FieldGroup>
@@ -338,11 +357,9 @@ function ParticipantRow({
             <DropdownMenuContent align="end">
               <DropdownMenuGroup>
                 <DropdownMenuItem onClick={() => setEditing(true)}>Editar</DropdownMenuItem>
-                {!locked && (
-                  <DropdownMenuItem variant="destructive" onClick={() => setRemoving(true)}>
-                    Quitar
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem variant="destructive" onClick={() => setRemoving(true)}>
+                  {locked ? "Retirar del sorteo" : "Quitar"}
+                </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -365,12 +382,14 @@ function ParticipantRow({
       <EditParticipantDialog
         {...ctx}
         participant={participant}
+        drawn={locked}
         open={editing}
         onOpenChange={setEditing}
       />
       <RemoveParticipantDialog
         {...ctx}
         participant={participant}
+        drawn={locked}
         open={removing}
         onOpenChange={setRemoving}
       />
@@ -380,11 +399,13 @@ function ParticipantRow({
 
 function EditParticipantDialog({
   participant,
+  drawn,
   open,
   onOpenChange,
   ...ctx
 }: AdminContext & {
   participant: ParticipantView
+  drawn: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -416,7 +437,11 @@ function EditParticipantDialog({
       { name: name.trim(), email: email.trim() },
       {
         onSuccess: () => {
-          toast.success(emailChanged ? `Nueva invitación enviada a ${email.trim()}` : "Cambios guardados")
+          toast.success(
+            emailChanged
+              ? `${drawn ? "Resultado" : "Nueva invitación"} enviado a ${email.trim()}`
+              : "Cambios guardados",
+          )
           onOpenChange(false)
         },
       },
@@ -430,7 +455,9 @@ function EditParticipantDialog({
           <DialogHeader>
             <DialogTitle>Editar participante</DialogTitle>
             <DialogDescription>
-              Si cambias el correo, el enlace anterior deja de funcionar y enviamos uno nuevo.
+              {drawn
+                ? "Si cambias el correo, el enlace anterior deja de funcionar y enviamos su resultado al correo nuevo."
+                : "Si cambias el correo, el enlace anterior deja de funcionar y enviamos uno nuevo."}
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
@@ -470,11 +497,13 @@ function EditParticipantDialog({
 
 function RemoveParticipantDialog({
   participant,
+  drawn,
   open,
   onOpenChange,
   ...ctx
 }: AdminContext & {
   participant: ParticipantView
+  drawn: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -487,9 +516,13 @@ function RemoveParticipantDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>¿Quitar a {participant.name}?</AlertDialogTitle>
+          <AlertDialogTitle>
+            ¿{drawn ? "Retirar" : "Quitar"} a {participant.name}?
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            Su enlace dejará de funcionar y se borrarán sus exclusiones. No le enviaremos ningún correo.
+            {drawn
+              ? "Quien le iba a regalar pasará a regalarle a otra persona, y le avisaremos por correo. Nadie más cambia. Su enlace dejará de funcionar y no le enviaremos ningún correo."
+              : "Su enlace dejará de funcionar y se borrarán sus exclusiones. No le enviaremos ningún correo."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -500,7 +533,11 @@ function RemoveParticipantDialog({
             onClick={() =>
               remove.mutate(undefined, {
                 onSuccess: () => {
-                  toast.success(`${participant.name} ya no participa`)
+                  toast.success(
+                    drawn
+                      ? `${participant.name} se retiró del sorteo. Avisamos a la persona cuyo resultado cambió.`
+                      : `${participant.name} ya no participa`,
+                  )
                   onOpenChange(false)
                 },
                 onError: (e) => toast.error(errorMessage(e)),
@@ -508,7 +545,7 @@ function RemoveParticipantDialog({
             }
           >
             {remove.isPending && <Spinner data-icon="inline-start" />}
-            Quitar
+            {drawn ? "Retirar" : "Quitar"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

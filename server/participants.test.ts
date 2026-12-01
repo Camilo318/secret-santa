@@ -141,14 +141,12 @@ describe("changing and removing Participants", () => {
 })
 
 describe("after the Draw", () => {
-  it("locks adding, removing and Exclusion changes until Late Join and Withdrawal exist", async () => {
+  it("locks Exclusion changes but still allows renaming", async () => {
     const { db, organizer } = setup()
     const { eventId, call, add } = await organizer()
     const ana = await add("Ana")
     db.update(events).set({ status: "drawn" }).where(eq(events.id, eventId)).run()
 
-    expect((await add("Ben")).status).toBe(409)
-    expect((await call("DELETE", `/participants/${ana.id}`)).status).toBe(409)
     expect((await call("PUT", `/participants/${ana.id}/exclusions`, { excludedIds: [] })).status).toBe(409)
     expect((await call("PATCH", `/participants/${ana.id}`, { name: "Ana María" })).status).toBe(200)
   })

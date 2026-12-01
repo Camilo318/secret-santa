@@ -97,3 +97,6 @@ export type ApiErrorCode =
   | "not_feasible"
   | "event_full"
   | "rate_limited"
+  /** A Late Join or Withdrawal would have to change more than one Assignment. Never says why. */
+  | "reset_required"
+  | "event_not_drawn"

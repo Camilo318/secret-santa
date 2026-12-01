@@ -54,7 +54,7 @@ All ids are random text ids. Only the SHA-256 hash of a secret token is stored; 
 
 **email_deliveries** — source of Delivery Status and of resend rate limiting
 - `id`, `eventId`, `participantId` (null for the Admin Link email)
-- `kind`: `admin_link` | `invitation` | `result_notice` | `link_resend`
+- `kind`: `admin_link` | `invitation` | `result_notice` | `link_resend` | `assignment_changed` | `reset_notice`
 - `providerMessageId`, `status`: `queued` | `sent` | `bounced` | `failed`
 - `createdAt`, `updatedAt`
 
@@ -128,7 +128,7 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 5. ✅ **Participants and Exclusions** — list editor, grid view, live feasibility, Invitations. While Drawn, adding, removing, Exclusion edits and email changes return `409 event_drawn` until milestone 7.
 6. ✅ **Draw and Participant page** — draw endpoint, Result Notices, `/p` page, Wishlist, Viewed.
 6.5. ✅ **Join Link** — Organizer shares an open link (`/e/:eventId/unirse#<token>`); anyone with it registers with name and email and gets the usual Invitation. No approval; registering with an email already in the Event re-sends that Participant's link; the Draw closes the link; "Cambiar enlace" replaces it; at most `MAX_PARTICIPANTS` (100) per Event and a light per-Event rate limit. Self-registered Participants are tagged for the Organizer, who still sets all Exclusions.
-7. **After the Draw** — Late Join, Withdrawal, Reset, email change with link rotation.
+7. ✅ **After the Draw** — Late Join, Withdrawal, Reset, email change with link rotation.
 8. **Delivery** — Delivery Status, Resend webhook for bounces, lost-link page with rate limit.
 9. **Production readiness** — verified domain in Resend, deploy target, backups of the SQLite file.
 

@@ -30,6 +30,9 @@ const messages: Record<ApiErrorCode, string> = {
   not_feasible: "El sorteo no es posible con estos participantes y exclusiones.",
   event_full: "El evento ya alcanzó el máximo de participantes.",
   rate_limited: "Demasiados intentos. Espera unos minutos.",
+  reset_required:
+    "Este cambio movería más de un resultado del sorteo. Si de verdad lo necesitas, reinicia el sorteo.",
+  event_not_drawn: "El sorteo no se ha hecho todavía.",
 }
 
 export function errorMessage(error: unknown): string {
