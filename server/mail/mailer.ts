@@ -40,7 +40,9 @@ function resendMailer(apiKey: string, from: string): Mailer {
         body: JSON.stringify({ from, ...message }),
       })
       if (!response.ok) {
-        throw new Error(`Resend rejected the email: ${response.status} ${await response.text()}`)
+        throw new Error(
+          `Resend rejected the email: ${response.status} ${await response.text()}`
+        )
       }
       const body = (await response.json()) as { id: string }
       return { providerMessageId: body.id }

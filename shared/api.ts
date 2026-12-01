@@ -1,3 +1,5 @@
+import type { ParticipantId } from "./draw"
+
 export type EventStatus = "draft" | "drawn"
 
 export type EventView = {
@@ -25,3 +27,38 @@ export type CreateEventResponse = {
   adminToken: string
   adminLinkDelivery: "sent" | "failed"
 }
+
+export type DeliveryStatus = "queued" | "sent" | "bounced" | "failed"
+
+export type ParticipantView = {
+  id: ParticipantId
+  name: string
+  email: string
+  /** Status of the most recent email sent to this Participant. */
+  lastDelivery: DeliveryStatus | null
+}
+
+/** Everything the Organizer sees. Never contains Assignments or Wishlists. */
+export type AdminEventView = {
+  event: EventView
+  participants: ParticipantView[]
+  exclusions: [ParticipantId, ParticipantId][]
+}
+
+export type AddParticipantInput = {
+  name: string
+  email: string
+  excludedIds: ParticipantId[]
+}
+
+export type UpdateParticipantInput = {
+  name?: string
+  email?: string
+}
+
+export type ApiErrorCode =
+  | "unauthorized"
+  | "duplicate_name"
+  | "duplicate_email"
+  | "unknown_participant"
+  | "event_drawn"

@@ -123,7 +123,7 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 2. ✅ **Domain core** — `shared/draw.ts` functions and their tests (feasibility, draw, splices).
 3. ✅ **Schema** — Drizzle tables and first migration.
 4. ✅ **Create Event + Admin access** — create flow, Admin Link email via Mailpit, admin token auth, edit and delete.
-5. **Participants and Exclusions** — list editor, grid view, live feasibility, Invitations.
+5. ✅ **Participants and Exclusions** — list editor, grid view, live feasibility, Invitations. While Drawn, adding, removing, Exclusion edits and email changes return `409 event_drawn` until milestone 7.
 6. **Draw and Participant page** — draw endpoint, Result Notices, `/p` page, Wishlist, Viewed.
 7. **After the Draw** — Late Join, Withdrawal, Reset, email change with link rotation.
 8. **Delivery** — Delivery Status, Resend webhook for bounces, lost-link page with rate limit.

@@ -86,7 +86,7 @@ describe("checkFeasibility", () => {
     )
     expect(result).toMatchObject({ feasible: false, reason: "over_constrained" })
     if (result.feasible || result.reason !== "over_constrained") return
-    expect(result.participantIds).toContain("ana")
+    expect(result.participantIds).toEqual(["ana"])
     expect(result.sharedRecipientIds).toEqual([])
   })
 
@@ -101,8 +101,7 @@ describe("checkFeasibility", () => {
     expect(result).toMatchObject({ feasible: false, reason: "over_constrained" })
     if (result.feasible || result.reason !== "over_constrained") return
     expect(result.sharedRecipientIds).toEqual(["dana"])
-    expect(result.participantIds.length).toBeGreaterThan(result.sharedRecipientIds.length)
-    for (const p of result.participantIds) expect(["ana", "ben", "carl"]).toContain(p)
+    expect(result.participantIds).toEqual(["ana", "ben", "carl"])
   })
 
   it("agrees with brute force, and its explanation is a real over-constrained group", () => {

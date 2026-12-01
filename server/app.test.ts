@@ -1,44 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { createApp } from "./app"
-import { loadConfig } from "./config"
-import { createDb } from "./db"
 import { emailDeliveries, events } from "./db/schema"
-import type { EmailMessage, Mailer } from "./mail/mailer"
-
-function setup({ failSending = false } = {}) {
-  const sent: EmailMessage[] = []
-  const mailer: Mailer = {
-    async send(message) {
-      if (failSending) throw new Error("SMTP down")
-      sent.push(message)
-      return { providerMessageId: `msg-${sent.length}` }
-    },
-  }
-  const db = createDb(":memory:")
-  const config = loadConfig({ APP_URL: "https://amigo.test" })
-  const app = createApp({ db, mailer, config })
-
-  const request = (method: string, path: string, body?: unknown, token?: string) =>
-    app.request(`/api${path}`, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-
-  const createEvent = async (overrides: Record<string, unknown> = {}) => {
-    const res = await request("POST", "/events", {
-      name: "Navidad García",
-      organizerEmail: "Organizer@Example.com",
-      ...overrides,
-    })
-    return { res, body: (await res.json()) as { eventId: string; adminToken: string; adminLinkDelivery: string } }
-  }
-
-  return { db, sent, request, createEvent }
-}
+import { setup } from "./test-helpers"
 
 describe("creating an Event", () => {
   it("stores only a hash of the Admin Link token and emails the link to the Organizer", async () => {

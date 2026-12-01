@@ -1,0 +1,125 @@
+import { and, asc, eq, isNotNull, ne, or, sql } from "drizzle-orm"
+import type { AdminEventView, ApiErrorCode, DeliveryStatus, EventView } from "../shared/api"
+import { exclusionKey, type ParticipantId } from "../shared/draw"
+import { emailKey, nameKey } from "../shared/participants"
+import type { Db } from "./db"
+import { emailDeliveries, events, exclusions, participants } from "./db/schema"
+
+export type EventRow = typeof events.$inferSelect
+export type ParticipantRow = typeof participants.$inferSelect
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
+
+export function toEventView(event: EventRow): EventView {
+  return {
+    id: event.id,
+    name: event.name,
+    date: event.date,
+    budget: event.budget,
+    notes: event.notes,
+    organizerEmail: event.organizerEmail,
+    status: event.status,
+    drawnAt: event.drawnAt?.toISOString() ?? null,
+  }
+}
+
+export function loadAdminView(db: Db, eventId: string): AdminEventView {
+  const event = db.select().from(events).where(eq(events.id, eventId)).get()
+  if (!event) throw new Error(`Event ${eventId} not found`)
+
+  const people = db
+    .select({ id: participants.id, name: participants.name, email: participants.email })
+    .from(participants)
+    .where(eq(participants.eventId, eventId))
+    .orderBy(asc(participants.createdAt), sql`rowid`)
+    .all()
+
+  const lastDelivery = new Map<string, DeliveryStatus>()
+  const deliveries = db
+    .select({ participantId: emailDeliveries.participantId, status: emailDeliveries.status })
+    .from(emailDeliveries)
+    .where(and(eq(emailDeliveries.eventId, eventId), isNotNull(emailDeliveries.participantId)))
+    .orderBy(asc(emailDeliveries.createdAt), sql`rowid`)
+    .all()
+  for (const d of deliveries) lastDelivery.set(d.participantId!, d.status)
+
+  const pairs = db
+    .select({ a: exclusions.participantAId, b: exclusions.participantBId })
+    .from(exclusions)
+    .where(eq(exclusions.eventId, eventId))
+    .all()
+
+  return {
+    event: toEventView(event),
+    participants: people.map((p) => ({ ...p, lastDelivery: lastDelivery.get(p.id) ?? null })),
+    exclusions: pairs.map(({ a, b }) => [a, b]),
+  }
+}
+
+export function findParticipant(db: Db, eventId: string, participantId: string) {
+  return db
+    .select()
+    .from(participants)
+    .where(and(eq(participants.eventId, eventId), eq(participants.id, participantId)))
+    .get()
+}
+
+export function participantIdsOf(db: Db, eventId: string): Set<ParticipantId> {
+  const rows = db
+    .select({ id: participants.id })
+    .from(participants)
+    .where(eq(participants.eventId, eventId))
+    .all()
+  return new Set(rows.map((r) => r.id))
+}
+
+export function findDuplicate(
+  db: Db,
+  eventId: string,
+  candidate: { name?: string; email?: string },
+  exceptParticipantId?: string,
+): Extract<ApiErrorCode, "duplicate_name" | "duplicate_email"> | null {
+  const others = and(
+    eq(participants.eventId, eventId),
+    exceptParticipantId ? ne(participants.id, exceptParticipantId) : undefined,
+  )
+  const clash = (column: typeof participants.nameKey | typeof participants.emailKey, key: string) =>
+    db.select({ id: participants.id }).from(participants).where(and(others, eq(column, key))).get()
+
+  if (candidate.name !== undefined && clash(participants.nameKey, nameKey(candidate.name))) {
+    return "duplicate_name"
+  }
+  if (candidate.email !== undefined && clash(participants.emailKey, emailKey(candidate.email))) {
+    return "duplicate_email"
+  }
+  return null
+}
+
+/** Makes `excludedIds` exactly the set of Participants `participantId` can't be paired with. */
+export function replaceExclusions(
+  tx: Tx,
+  eventId: string,
+  participantId: ParticipantId,
+  excludedIds: readonly ParticipantId[],
+) {
+  tx.delete(exclusions)
+    .where(
+      and(
+        eq(exclusions.eventId, eventId),
+        or(
+          eq(exclusions.participantAId, participantId),
+          eq(exclusions.participantBId, participantId),
+        ),
+      ),
+    )
+    .run()
+
+  const unique = new Map<string, [ParticipantId, ParticipantId]>()
+  for (const other of excludedIds) {
+    const [a, b] = participantId < other ? [participantId, other] : [other, participantId]
+    unique.set(exclusionKey(a, b), [a, b])
+  }
+  if (unique.size === 0) return
+  tx.insert(exclusions)
+    .values([...unique.values()].map(([a, b]) => ({ eventId, participantAId: a, participantBId: b })))
+    .run()
+}

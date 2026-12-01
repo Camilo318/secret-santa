@@ -2,8 +2,9 @@ import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
-import type { EventDetailsInput, EventView } from "@shared/api"
+import type { AdminEventView, EventDetailsInput, EventView } from "@shared/api"
 import { EventDetailsForm } from "@/components/event-details-form"
+import { ParticipantsCard } from "@/components/participants-card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -27,11 +28,10 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { adminEventKey } from "@/lib/admin"
 import { api, ApiError } from "@/lib/api"
 import { adminTokenFor, forgetMyEvent, saveMyEvent } from "@/lib/my-events"
 import type { CreatedState } from "@/pages/new-event"
-
-type AdminEventResponse = { event: EventView }
 
 export function AdminEventPage() {
   const { eventId = "" } = useParams()
@@ -43,8 +43,8 @@ export function AdminEventPage() {
     : null
 
   const query = useQuery({
-    queryKey: ["admin-event", eventId],
-    queryFn: () => api<AdminEventResponse>(`/admin/events/${eventId}`, { token }),
+    queryKey: adminEventKey(eventId),
+    queryFn: () => api<AdminEventView>(`/admin/events/${eventId}`, { token }),
     enabled: Boolean(token),
     retry: (count, error) => !(error instanceof ApiError && error.status === 401) && count < 2,
   })
@@ -102,6 +102,7 @@ export function AdminEventPage() {
 
       {created && <CreatedNotice event={event} token={token} delivery={created.adminLinkDelivery} />}
 
+      <ParticipantsCard eventId={event.id} token={token} view={query.data} />
       <EventDetailsCard event={event} token={token} />
       <DeleteEventCard event={event} token={token} />
     </PageShell>
@@ -168,9 +169,9 @@ function EventDetailsCard({ event, token }: { event: EventView; token: string })
   const queryClient = useQueryClient()
   const update = useMutation({
     mutationFn: (input: EventDetailsInput) =>
-      api<AdminEventResponse>(`/admin/events/${event.id}`, { method: "PATCH", body: input, token }),
+      api<AdminEventView>(`/admin/events/${event.id}`, { method: "PATCH", body: input, token }),
     onSuccess: (data) => {
-      queryClient.setQueryData(["admin-event", event.id], data)
+      queryClient.setQueryData(adminEventKey(event.id), data)
       toast.success("Cambios guardados")
     },
     onError: () => toast.error("No pudimos guardar los cambios."),

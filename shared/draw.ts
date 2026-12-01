@@ -102,25 +102,19 @@ export function checkFeasibility(
   if (participantIds.length < MIN_PARTICIPANTS) {
     return { feasible: false, reason: "too_few_participants" }
   }
-  const result = findPerfectMatching(
-    participantIds,
-    allowedRecipients(participantIds, exclusions),
-  )
+  const allowed = allowedRecipients(participantIds, exclusions)
+  const result = findPerfectMatching(participantIds, allowed)
   if (result.ok) return { feasible: true }
 
-  // A failed augmentation explores every Recipient reachable from the stuck Giver,
-  // so those Givers share exactly the visited Recipients, and there is one Giver too many.
-  const sharedRecipientIds = [...result.visitedRecipients]
-  const participantSet = new Set([result.giverId])
-  for (const r of sharedRecipientIds) {
-    const giver = result.giverOfRecipient.get(r)
-    if (giver !== undefined) participantSet.add(giver)
-  }
+  // A failed augmentation explores every Recipient reachable from the stuck Giver, so those
+  // Givers share exactly the visited Recipients and there is one Giver too many. Anyone else
+  // limited to the same Recipients belongs to the same bottleneck, so name them too.
+  const shared = result.visitedRecipients
   return {
     feasible: false,
     reason: "over_constrained",
-    participantIds: [...participantSet],
-    sharedRecipientIds,
+    participantIds: participantIds.filter((p) => allowed.get(p)!.every((r) => shared.has(r))),
+    sharedRecipientIds: participantIds.filter((p) => shared.has(p)),
   }
 }
 
