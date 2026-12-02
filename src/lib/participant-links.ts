@@ -1,10 +1,12 @@
-const STORAGE_KEY = "amigo-secreto:participant-links"
+const STORAGE_KEY = "secret-claus:participant-links"
+const LEGACY_STORAGE_KEY = "amigo-secreto:participant-links"
 
 type Links = Record<string, string>
 
 function read(): Links {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
+    const parsed: unknown = JSON.parse(raw ?? "{}")
     return parsed && typeof parsed === "object" ? (parsed as Links) : {}
   } catch {
     return {}

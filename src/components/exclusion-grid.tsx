@@ -3,20 +3,25 @@ import { cn } from "cn"
 import type { ParticipantView } from "@shared/api"
 import { isExcluded } from "@shared/draw"
 
+const noHighlights: ReadonlySet<string> = new Set()
+
 type Props = {
   participants: Pick<ParticipantView, "id" | "name">[]
   exclusionKeys: ReadonlySet<string>
   /** Participants named by the feasibility check, highlighted in their row. */
-  highlightedIds: ReadonlySet<string>
-  disabled: boolean
-  onToggle: (giverId: string, recipientId: string) => void
+  highlightedIds?: ReadonlySet<string>
+  /** Drawn Events, and every Participant, get a grid that cannot be edited. */
+  readOnly?: boolean
+  disabled?: boolean
+  onToggle?: (giverId: string, recipientId: string) => void
 }
 
 export function ExclusionGrid({
   participants,
   exclusionKeys,
-  highlightedIds,
-  disabled,
+  highlightedIds = noHighlights,
+  readOnly = false,
+  disabled = false,
   onToggle,
 }: Props) {
   return (
@@ -72,26 +77,44 @@ export function ExclusionGrid({
                     giver.id,
                     recipient.id
                   )
+                  const names = `${giver.name} y ${recipient.name}`
+                  const label = `${names}: ${excluded ? "excluidos" : "permitido"}`
+                  const className = cn(
+                    "flex size-8 items-center justify-center rounded-md text-background",
+                    excluded ? "bg-destructive" : "bg-success"
+                  )
+                  const icon = excluded ? (
+                    <XIcon className="size-4" />
+                  ) : (
+                    <CheckIcon className="size-4" />
+                  )
                   return (
                     <td key={recipient.id} className="p-0">
-                      <button
-                        type="button"
-                        disabled={disabled}
-                        aria-pressed={excluded}
-                        aria-label={`${giver.name} y ${recipient.name}: ${excluded ? "excluidos" : "permitido"}`}
-                        title={`${giver.name} y ${recipient.name}`}
-                        onClick={() => onToggle(giver.id, recipient.id)}
-                        className={cn(
-                          "flex size-8 items-center justify-center rounded-md text-background transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60",
-                          excluded ? "bg-destructive" : "bg-success"
-                        )}
-                      >
-                        {excluded ? (
-                          <XIcon className="size-4" />
-                        ) : (
-                          <CheckIcon className="size-4" />
-                        )}
-                      </button>
+                      {readOnly ? (
+                        <span
+                          role="img"
+                          aria-label={label}
+                          title={names}
+                          className={className}
+                        >
+                          {icon}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          aria-pressed={excluded}
+                          aria-label={label}
+                          title={names}
+                          onClick={() => onToggle?.(giver.id, recipient.id)}
+                          className={cn(
+                            className,
+                            "transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+                          )}
+                        >
+                          {icon}
+                        </button>
+                      )}
                     </td>
                   )
                 })}
@@ -101,9 +124,9 @@ export function ExclusionGrid({
         </table>
       </div>
       <p className="text-sm text-muted-foreground">
-        Cada fila es quien regala y cada columna quién recibe. Toca una casilla
-        para permitir o excluir esa pareja; la exclusión aplica en ambos
-        sentidos.
+        {readOnly
+          ? "Cada fila es quien regala y cada columna quién recibe. Verde: pueden tocarse. Rojo: no pueden. La exclusión aplica en ambos sentidos."
+          : "Cada fila es quien regala y cada columna quién recibe. Toca una casilla para permitir o excluir esa pareja; la exclusión aplica en ambos sentidos."}
       </p>
     </div>
   )

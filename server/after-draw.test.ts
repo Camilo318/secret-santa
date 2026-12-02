@@ -103,8 +103,8 @@ describe("Late Join", () => {
 
     expect(ctx.sent.map((m) => [m.to, m.subject])).toEqual(
       expect.arrayContaining([
-        ["eva@example.com", expect.stringContaining("Ya tienes Amigo Secreto")],
-        ["dana@example.com", expect.stringContaining("Cambió tu Amigo Secreto")],
+        ["eva@example.com", expect.stringContaining("Ya tienes Secret Claus")],
+        ["dana@example.com", expect.stringContaining("Cambió tu Secret Claus")],
       ]),
     )
     expect(ctx.sent).toHaveLength(2)
@@ -237,7 +237,7 @@ describe("changing an email after the Draw", () => {
     const notice = ctx.sent.at(-1)!
 
     expect(notice.to).toBe("ana.nueva@example.com")
-    expect(notice.subject).toContain("Ya tienes Amigo Secreto")
+    expect(notice.subject).toContain("Ya tienes Secret Claus")
     expect((await ctx.page(oldToken)).status).toBe(401)
     expect((await ctx.page(linkToken(notice.text))).body.recipient?.name).toBe("Ben")
   })

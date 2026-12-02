@@ -2,7 +2,12 @@ import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { MailCheckIcon } from "lucide-react"
 import { useParams } from "react-router"
-import type { ApiErrorCode, JoinPageView, JoinResponse, LostLinkResponse } from "@shared/api"
+import type {
+  ApiErrorCode,
+  JoinPageView,
+  JoinResponse,
+  LostLinkResponse,
+} from "@shared/api"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +24,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
+import { PageFrame } from "@/components/page-frame"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { api, ApiError } from "@/lib/api"
@@ -112,11 +118,17 @@ export function JoinPage() {
 
   return (
     <PageShell>
-      <header className="flex flex-col gap-1">
-        <p className="text-muted-foreground">Te invitaron al Amigo Secreto</p>
-        <h1 className="font-heading text-2xl font-medium">{event.name}</h1>
+      <header className="flex flex-col gap-2">
+        <p className="text-muted-foreground">Te invitaron a Secret Claus</p>
+        <h1 className="font-heading text-display-sm text-balance">
+          {event.name}
+        </h1>
         {facts.length > 0 && (
-          <p className="text-muted-foreground">{facts.join(" · ")}</p>
+          <ul className="flex flex-col gap-1 text-muted-foreground">
+            {facts.map((fact) => (
+              <li key={fact}>{fact}</li>
+            ))}
+          </ul>
         )}
         {event.notes && <p className="whitespace-pre-wrap">{event.notes}</p>}
       </header>
@@ -134,11 +146,7 @@ export function JoinPage() {
 }
 
 function PageShell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
-      {children}
-    </main>
-  )
+  return <PageFrame className="max-w-md">{children}</PageFrame>
 }
 
 function LostLinkForm({ eventId, token }: { eventId: string; token: string }) {
@@ -146,7 +154,11 @@ function LostLinkForm({ eventId, token }: { eventId: string; token: string }) {
   const [submitted, setSubmitted] = useState(false)
   const resend = useMutation({
     mutationFn: (body: { email: string }) =>
-      api<LostLinkResponse>(`/join/${eventId}/resend`, { method: "POST", body, token }),
+      api<LostLinkResponse>(`/join/${eventId}/resend`, {
+        method: "POST",
+        body,
+        token,
+      }),
   })
   const emailInvalid = submitted && !EMAIL_PATTERN.test(email.trim())
 
@@ -183,7 +195,9 @@ function LostLinkForm({ eventId, token }: { eventId: string; token: string }) {
                 autoComplete="email"
                 aria-invalid={emailInvalid}
               />
-              {emailInvalid && <FieldError>Escribe un correo válido.</FieldError>}
+              {emailInvalid && (
+                <FieldError>Escribe un correo válido.</FieldError>
+              )}
             </Field>
             {resend.data &&
               (resend.data.found ? (
@@ -191,17 +205,21 @@ function LostLinkForm({ eventId, token }: { eventId: string; token: string }) {
                   <MailCheckIcon />
                   <AlertTitle>Revisa tu correo</AlertTitle>
                   <AlertDescription>
-                    Te enviamos tu enlace a {resend.variables.email}. Si no lo ves en unos minutos,
-                    revisa la carpeta de spam.
+                    Te enviamos tu enlace a {resend.variables.email}. Si no lo
+                    ves en unos minutos, revisa la carpeta de spam.
                   </AlertDescription>
                 </Alert>
               ) : (
                 <FieldError>
-                  Ese correo no está en este evento. Revisa que esté bien escrito, o pídele a quien
-                  organiza que te agregue.
+                  Ese correo no está en este evento. Revisa que esté bien
+                  escrito, o pídele a quien organiza que te agregue.
                 </FieldError>
               ))}
-            {resend.error && <FieldError>{joinErrorMessage(resend.error, lostLinkErrors)}</FieldError>}
+            {resend.error && (
+              <FieldError>
+                {joinErrorMessage(resend.error, lostLinkErrors)}
+              </FieldError>
+            )}
             <Button type="submit" variant="outline" disabled={resend.isPending}>
               {resend.isPending && <Spinner data-icon="inline-start" />}
               Enviarme mi enlace

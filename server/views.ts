@@ -125,9 +125,18 @@ export function loadParticipantView(
           .where(and(eq(assignments.eventId, event.id), eq(assignments.giverId, me.id)))
           .get() ?? null
       : null
+  const people = db
+    .select({ id: participants.id, name: participants.name })
+    .from(participants)
+    .where(eq(participants.eventId, event.id))
+    .orderBy(asc(participants.createdAt), sql`rowid`)
+    .all()
+
   return {
     event: toPublicEventView(event),
     me: { name: me.name, wishlist: me.wishlist },
+    participants: people,
+    exclusions: exclusionsOf(db, event.id),
     recipient,
     viewedAt: me.viewedAt?.toISOString() ?? null,
   }

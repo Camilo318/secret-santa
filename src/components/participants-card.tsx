@@ -114,8 +114,8 @@ export function ParticipantsCard({ view, ...ctx }: Props) {
         <CardTitle>Participantes</CardTitle>
         <CardDescription>
           {locked
-            ? "El sorteo ya se hizo. Puedes sumar o retirar a alguien cambiando un solo resultado; las exclusiones existentes ya no se pueden cambiar."
-            : "También puedes agregar a alguien tú mismo. Cada persona recibe una invitación por correo con su enlace privado. Las exclusiones aplican en ambos sentidos y solo tú las ves."}
+            ? "El sorteo ya se hizo. Puedes sumar o retirar a alguien cambiando un solo resultado. Las exclusiones se siguen viendo, pero ya no se pueden cambiar."
+            : "También puedes agregar a alguien tú mismo. Cada persona recibe una invitación por correo con su enlace privado. Las exclusiones aplican en ambos sentidos. Los participantes las ven, y solo tú puedes cambiarlas."}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -147,6 +147,17 @@ export function ParticipantsCard({ view, ...ctx }: Props) {
                 onExclusionsChange={() => {}}
               />
             ))}
+            {participants.length > 0 && (
+              <>
+                <Separator />
+                <h3 className="font-medium">Exclusiones</h3>
+                <ExclusionGrid
+                  participants={participants}
+                  exclusionKeys={exclusionKeys}
+                  readOnly
+                />
+              </>
+            )}
           </div>
         ) : participants.length === 0 ? (
           <Empty>

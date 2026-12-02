@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { GiftIcon, HourglassIcon } from "lucide-react"
+import { HourglassIcon } from "lucide-react"
 import { useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { WISHLIST_MAX_LENGTH, type ParticipantPageView } from "@shared/api"
+import { toExclusionKeys } from "@shared/draw"
+import { ExclusionGrid } from "@/components/exclusion-grid"
+import { PageFrame } from "@/components/page-frame"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,7 +20,10 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { api, ApiError } from "@/lib/api"
-import { participantLinkFor, saveParticipantLink } from "@/lib/participant-links"
+import {
+  participantLinkFor,
+  saveParticipantLink,
+} from "@/lib/participant-links"
 
 const participantKey = (token: string) => ["participant", token] as const
 
@@ -26,14 +32,17 @@ export function ParticipantPage() {
   const navigate = useNavigate()
   // Emails carry the Participant Link in the URL fragment, which never reaches the server.
   const [token] = useState(
-    () => window.location.hash.slice(1) || (eventId ? participantLinkFor(eventId) : undefined),
+    () =>
+      window.location.hash.slice(1) ||
+      (eventId ? participantLinkFor(eventId) : undefined)
   )
 
   const query = useQuery({
     queryKey: participantKey(token ?? ""),
     queryFn: () => api<ParticipantPageView>("/me", { token }),
     enabled: Boolean(token),
-    retry: (count, error) => !(error instanceof ApiError && error.status === 401) && count < 2,
+    retry: (count, error) =>
+      !(error instanceof ApiError && error.status === 401) && count < 2,
   })
 
   const loadedEventId = query.data?.event.id
@@ -45,15 +54,19 @@ export function ParticipantPage() {
     }
   }, [loadedEventId, token, eventId, navigate])
 
-  if (!token || (query.error instanceof ApiError && query.error.status === 401)) {
+  if (
+    !token ||
+    (query.error instanceof ApiError && query.error.status === 401)
+  ) {
     return (
       <PageShell>
         <Alert variant="destructive">
           <AlertTitle>Enlace no válido</AlertTitle>
           <AlertDescription>
-            Este enlace ya no funciona. Abre el correo más reciente que te llegó del Amigo Secreto.
-            Si no lo encuentras, abre el enlace de inscripción que compartieron en el grupo y pide
-            tu enlace de nuevo, o escríbele a quien organiza.
+            Este enlace ya no funciona. Abre el correo más reciente que te llegó
+            de Secret Claus. Si no lo encuentras, abre el enlace de
+            inscripción que compartieron en el grupo y pide tu enlace de nuevo,
+            o escríbele a quien organiza.
           </AlertDescription>
         </Alert>
       </PageShell>
@@ -73,18 +86,22 @@ export function ParticipantPage() {
       <PageShell>
         <Alert variant="destructive">
           <AlertTitle>No pudimos cargar tu página</AlertTitle>
-          <AlertDescription>Revisa tu conexión y recarga la página.</AlertDescription>
+          <AlertDescription>
+            Revisa tu conexión y recarga la página.
+          </AlertDescription>
         </Alert>
       </PageShell>
     )
   }
 
-  const { event, me, recipient } = query.data
+  const { event, me, recipient, participants, exclusions } = query.data
   return (
     <PageShell>
-      <header className="flex flex-col gap-1">
+      <header className="flex flex-col gap-2">
         <p className="text-muted-foreground">Hola, {me.name}</p>
-        <h1 className="font-heading text-2xl font-medium">{event.name}</h1>
+        <h1 className="font-heading text-display-sm text-balance">
+          {event.name}
+        </h1>
         <EventFacts event={event} />
       </header>
 
@@ -92,10 +109,7 @@ export function ParticipantPage() {
         <Card>
           <CardHeader>
             <CardDescription>Te tocó regalarle a</CardDescription>
-            <CardTitle className="flex items-center gap-2 text-3xl">
-              <GiftIcon className="size-7 text-primary" aria-hidden />
-              {recipient.name}
-            </CardTitle>
+            <p className="font-heading text-display-sm">{recipient.name}</p>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
             <h2 className="font-medium">Su lista de deseos</h2>
@@ -103,7 +117,8 @@ export function ParticipantPage() {
               <p className="whitespace-pre-wrap">{recipient.wishlist}</p>
             ) : (
               <p className="text-muted-foreground">
-                {recipient.name} aún no ha escrito nada. Vuelve a mirar más adelante.
+                {recipient.name} aún no ha escrito nada. Vuelve a mirar más
+                adelante.
               </p>
             )}
           </CardContent>
@@ -113,31 +128,70 @@ export function ParticipantPage() {
           <HourglassIcon />
           <AlertTitle>El sorteo aún no se ha hecho</AlertTitle>
           <AlertDescription>
-            Te avisaremos por correo cuando sepas a quién le regalas. Mientras tanto, escribe tu
-            lista de deseos.
+            Te avisaremos por correo cuando sepas a quién le regalas. Mientras
+            tanto, escribe tu lista de deseos.
           </AlertDescription>
         </Alert>
       )}
 
       <WishlistCard token={token} initial={me.wishlist} />
+      <ExclusionsCard participants={participants} exclusions={exclusions} />
     </PageShell>
   )
 }
 
-function PageShell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-6">{children}</main>
+function ExclusionsCard({
+  participants,
+  exclusions,
+}: {
+  participants: ParticipantPageView["participants"]
+  exclusions: ParticipantPageView["exclusions"]
+}) {
+  const exclusionKeys = useMemo(() => toExclusionKeys(exclusions), [exclusions])
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Exclusiones</CardTitle>
+        <CardDescription>
+          Quién no puede regalarle a quién. Solo quien organiza puede cambiarlas.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ExclusionGrid
+          participants={participants}
+          exclusionKeys={exclusionKeys}
+          readOnly
+        />
+      </CardContent>
+    </Card>
+  )
 }
 
-const dateFormat = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone: "UTC" })
+function PageShell({ children }: { children: React.ReactNode }) {
+  return <PageFrame>{children}</PageFrame>
+}
+
+const dateFormat = new Intl.DateTimeFormat("es-CO", {
+  dateStyle: "long",
+  timeZone: "UTC",
+})
 
 function EventFacts({ event }: { event: ParticipantPageView["event"] }) {
   const facts = [
-    event.date && `Intercambio: ${dateFormat.format(new Date(`${event.date}T00:00:00Z`))}`,
+    event.date &&
+      `Intercambio: ${dateFormat.format(new Date(`${event.date}T00:00:00Z`))}`,
     event.budget && `Presupuesto: ${event.budget}`,
   ].filter(Boolean)
   return (
     <>
-      {facts.length > 0 && <p className="text-muted-foreground">{facts.join(" · ")}</p>}
+      {facts.length > 0 && (
+        <ul className="flex flex-col gap-1 text-muted-foreground">
+          {facts.map((fact) => (
+            <li key={fact}>{fact}</li>
+          ))}
+        </ul>
+      )}
       {event.notes && <p className="whitespace-pre-wrap">{event.notes}</p>}
     </>
   )
@@ -148,13 +202,18 @@ function WishlistCard({ token, initial }: { token: string; initial: string }) {
   const [wishlist, setWishlist] = useState(initial)
   const save = useMutation({
     mutationFn: () =>
-      api<ParticipantPageView>("/me/wishlist", { method: "PUT", body: { wishlist }, token }),
+      api<ParticipantPageView>("/me/wishlist", {
+        method: "PUT",
+        body: { wishlist },
+        token,
+      }),
     onSuccess: (view) => {
       queryClient.setQueryData(participantKey(token), view)
       setWishlist(view.me.wishlist)
       toast.success("Lista de deseos guardada")
     },
-    onError: () => toast.error("No pudimos guardar tu lista. Inténtalo de nuevo."),
+    onError: () =>
+      toast.error("No pudimos guardar tu lista. Inténtalo de nuevo."),
   })
   const dirty = wishlist.trim() !== initial
 
@@ -162,7 +221,10 @@ function WishlistCard({ token, initial }: { token: string; initial: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Tu lista de deseos</CardTitle>
-        <CardDescription>Solo la verá la persona que te regale. Puedes cambiarla cuando quieras.</CardDescription>
+        <CardDescription>
+          Solo la verá la persona que te regale. Puedes cambiarla cuando
+          quieras.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -188,7 +250,11 @@ function WishlistCard({ token, initial }: { token: string; initial: string }) {
               {wishlist.length} / {WISHLIST_MAX_LENGTH}
             </FieldDescription>
           </Field>
-          <Button type="submit" className="self-start" disabled={!dirty || save.isPending}>
+          <Button
+            type="submit"
+            className="self-start"
+            disabled={!dirty || save.isPending}
+          >
             {save.isPending && <Spinner data-icon="inline-start" />}
             Guardar lista
           </Button>

@@ -33,8 +33,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mailFrom:
       env.MAIL_FROM ??
       (mailer === "resend"
-        ? "Amigo Secreto <onboarding@resend.dev>"
-        : "Amigo Secreto <no-responder@amigo-secreto.local>"),
+        ? "Secret Claus <onboarding@resend.dev>"
+        : "Secret Claus <no-responder@secret-claus.local>"),
     smtpHost: env.SMTP_HOST ?? "localhost",
     smtpPort: Number(env.SMTP_PORT ?? 1025),
     resendApiKey: env.RESEND_API_KEY,

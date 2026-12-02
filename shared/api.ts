@@ -89,10 +89,12 @@ export type UpdateParticipantInput = {
 
 export const WISHLIST_MAX_LENGTH = 2000
 
-/** What a Participant sees on their own page. */
+/** What a Participant sees on their own page. Names and Exclusions only — never emails or other Wishlists. */
 export type ParticipantPageView = {
   event: PublicEventView
   me: { name: string; wishlist: string }
+  participants: { id: ParticipantId; name: string }[]
+  exclusions: [ParticipantId, ParticipantId][]
   /** Their Recipient, only once the Event is Drawn. */
   recipient: { name: string; wishlist: string } | null
   viewedAt: string | null

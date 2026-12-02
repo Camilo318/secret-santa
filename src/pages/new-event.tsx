@@ -1,16 +1,10 @@
 import { useMutation } from "@tanstack/react-query"
-import { Link, useNavigate } from "react-router"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import type { CreateEventInput, CreateEventResponse } from "@shared/api"
 import { EventDetailsForm } from "@/components/event-details-form"
-import { buttonVariants } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { PageFrame } from "@/components/page-frame"
+import { Card, CardContent } from "@/components/ui/card"
 import { api } from "@/lib/api"
 import { saveMyEvent } from "@/lib/my-events"
 
@@ -26,39 +20,45 @@ export function NewEventPage() {
     mutationFn: (input: CreateEventInput) =>
       api<CreateEventResponse>("/events", { method: "POST", body: input }),
     onSuccess: (response, input) => {
-      saveMyEvent({ eventId: response.eventId, name: input.name, adminToken: response.adminToken })
+      saveMyEvent({
+        eventId: response.eventId,
+        name: input.name,
+        adminToken: response.adminToken,
+      })
       const state: CreatedState = {
         justCreated: true,
         adminLinkDelivery: response.adminLinkDelivery,
       }
       navigate(`/admin/${response.eventId}`, { state })
     },
-    onError: () => toast.error("No pudimos crear el evento. Inténtalo de nuevo."),
+    onError: () =>
+      toast.error("No pudimos crear el evento. Inténtalo de nuevo."),
   })
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-4 p-6">
-      <Link to="/" className={buttonVariants({ variant: "link", className: "self-start px-0" })}>
-        ← Volver
-      </Link>
+    <PageFrame className="max-w-xl">
+      <header className="flex flex-col gap-2">
+        <h1 className="font-heading text-display-sm">Nuevo evento</h1>
+        <p className="max-w-[42ch] text-prose text-muted-foreground">
+          Después podrás agregar a los participantes y definir quién no puede
+          regalarle a quién.
+        </p>
+      </header>
       <Card>
-        <CardHeader>
-          <CardTitle>Nuevo evento</CardTitle>
-          <CardDescription>
-            Después podrás agregar a los participantes y definir quién no puede regalarle a quién.
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           <EventDetailsForm
             withOrganizerEmail
             submitLabel="Crear evento"
             pending={create.isPending}
             onSubmit={(values) =>
-              create.mutate({ ...values, organizerEmail: values.organizerEmail! })
+              create.mutate({
+                ...values,
+                organizerEmail: values.organizerEmail!,
+              })
             }
           />
         </CardContent>
       </Card>
-    </main>
+    </PageFrame>
   )
 }

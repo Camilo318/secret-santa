@@ -34,7 +34,7 @@ export function ShareInviteCard({
   const rotate = useAdminMutation(ctx, () => ({ method: "POST", path: "/join-link/rotate" }))
 
   const url = `${window.location.origin}/e/${ctx.eventId}/unirse#${joinToken}`
-  const message = `¡Únete al Amigo Secreto "${view.event.name}"! Inscríbete con tu nombre y correo aquí:`
+  const message = `¡Únete a Secret Claus "${view.event.name}"! Inscríbete con tu nombre y correo aquí:`
 
   const copy = () =>
     navigator.clipboard

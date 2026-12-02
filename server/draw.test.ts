@@ -140,6 +140,34 @@ describe("the Participant page", () => {
     }
   })
 
+  it("shows every Participant the Exclusions, before and after the Draw, without emails", async () => {
+    const { sent, organizer, request } = setup()
+    const { add, call } = await organizer()
+    const ana = await add("Ana")
+    const ben = await add("Ben", [ana.id])
+    await add("Carl")
+    await add("Dana")
+    const token = linkToken(sent.find((m) => m.to.startsWith("ana@"))!.text)
+
+    const before = (await (await request("GET", "/me", undefined, token)).json()) as ParticipantPageView
+    expect(before.participants).toEqual([
+      { id: ana.id, name: "Ana" },
+      { id: ben.id, name: "Ben" },
+      { id: expect.any(String), name: "Carl" },
+      { id: expect.any(String), name: "Dana" },
+    ])
+    expect(before.exclusions).toHaveLength(1)
+    expect(new Set(before.exclusions[0])).toEqual(new Set([ana.id, ben.id]))
+    expect(JSON.stringify(before)).not.toContain("@example.com")
+
+    await call("POST", "/draw")
+    const after = (await (await request("GET", "/me", undefined, token)).json()) as ParticipantPageView
+    expect(after.participants.map((p) => p.name)).toEqual(["Ana", "Ben", "Carl", "Dana"])
+    expect(after.exclusions).toEqual(before.exclusions)
+    expect(after.recipient).not.toBeNull()
+    expect(JSON.stringify(after)).not.toContain("@example.com")
+  })
+
   it("before the Draw has no Recipient and is not Viewed", async () => {
     const { sent, organizer, request } = setup()
     const { add } = await organizer()

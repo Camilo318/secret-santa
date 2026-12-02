@@ -1,4 +1,5 @@
-const STORAGE_KEY = "amigo-secreto:my-events"
+const STORAGE_KEY = "secret-claus:my-events"
+const LEGACY_STORAGE_KEY = "amigo-secreto:my-events"
 
 export type MyEvent = {
   eventId: string
@@ -9,7 +10,8 @@ export type MyEvent = {
 
 export function listMyEvents(): MyEvent[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
+    const parsed: unknown = JSON.parse(raw ?? "[]")
     return Array.isArray(parsed) ? (parsed as MyEvent[]) : []
   } catch {
     return []

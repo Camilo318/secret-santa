@@ -25,14 +25,14 @@ export function invitationEmail(
   ].filter((line): line is string => Boolean(line))
   const paragraphs = [
     `Hola, ${participantName}:`,
-    `Te agregaron al Amigo Secreto "${event.name}".`,
+    `Te agregaron a Secret Claus "${event.name}".`,
     ...details,
     "Cuando se haga el sorteo te avisaremos por correo para que veas a quién le regalas. Mientras tanto, puedes escribir tu lista de deseos: solo la verá la persona a quien le toques.",
     "Este enlace es solo para ti. No lo compartas.",
   ]
   return {
     to,
-    subject: `Te invitaron al Amigo Secreto: ${event.name}`,
+    subject: `Te invitaron a Secret Claus: ${event.name}`,
     text: `${paragraphs.join("\n\n")}\n\n${participantUrl}`,
     html: layout(paragraphs, { label: "Abrir mi página", url: participantUrl }),
   }
@@ -51,14 +51,14 @@ export function resultNoticeEmail(
   ].filter((line): line is string => Boolean(line))
   const paragraphs = [
     `Hola, ${participantName}:`,
-    `¡Ya se hizo el sorteo del Amigo Secreto "${event.name}"!`,
+    `¡Ya se hizo el sorteo de Secret Claus "${event.name}"!`,
     "Entra a tu página para ver a quién le regalas y lo que esa persona escribió en su lista de deseos.",
     ...details,
     "Este enlace es solo para ti. No lo compartas.",
   ]
   return {
     to,
-    subject: `Ya tienes Amigo Secreto: ${event.name}`,
+    subject: `Ya tienes Secret Claus: ${event.name}`,
     text: `${paragraphs.join("\n\n")}\n\n${participantUrl}`,
     html: layout(paragraphs, { label: "Ver a quién le regalo", url: participantUrl }),
   }
@@ -72,12 +72,12 @@ export function linkResendEmail(
 ): EmailMessage {
   const paragraphs = [
     `Hola, ${participantName}:`,
-    `Ya estabas en la lista del Amigo Secreto "${eventName}". Este es tu enlace personal, por si lo perdiste.`,
+    `Ya estabas en la lista de Secret Claus "${eventName}". Este es tu enlace personal, por si lo perdiste.`,
     "Este enlace es solo para ti. No lo compartas.",
   ]
   return {
     to,
-    subject: `Tu enlace del Amigo Secreto: ${eventName}`,
+    subject: `Tu enlace de Secret Claus: ${eventName}`,
     text: `${paragraphs.join("\n\n")}\n\n${participantUrl}`,
     html: layout(paragraphs, { label: "Abrir mi página", url: participantUrl }),
   }
@@ -92,13 +92,13 @@ export function assignmentChangedEmail(
 ): EmailMessage {
   const paragraphs = [
     `Hola, ${participantName}:`,
-    `Hubo un cambio de participantes en el Amigo Secreto "${eventName}" y ahora le regalas a otra persona.`,
+    `Hubo un cambio de participantes en Secret Claus "${eventName}" y ahora le regalas a otra persona.`,
     "Entra a tu página para ver a quién le regalas ahora y su lista de deseos.",
     "Este enlace es solo para ti. No lo compartas.",
   ]
   return {
     to,
-    subject: `Cambió tu Amigo Secreto: ${eventName}`,
+    subject: `Cambió tu Secret Claus: ${eventName}`,
     text: `${paragraphs.join("\n\n")}\n\n${participantUrl}`,
     html: layout(paragraphs, { label: "Ver a quién le regalo ahora", url: participantUrl }),
   }
@@ -113,7 +113,7 @@ export function resetNoticeEmail(
 ): EmailMessage {
   const paragraphs = [
     `Hola, ${participantName}:`,
-    `Quien organiza el Amigo Secreto "${eventName}" reinició el sorteo. La persona que te había tocado ya no vale, así que no le compres nada todavía.`,
+    `Quien organiza Secret Claus "${eventName}" reinició el sorteo. La persona que te había tocado ya no vale, así que no le compres nada todavía.`,
     "Te avisaremos por correo cuando se haga el nuevo sorteo. Tu lista de deseos se mantiene.",
   ]
   return {
