@@ -130,8 +130,8 @@ Auth is by bearer token: Admin Link token for Organizer routes, Participant Link
 6.5. ✅ **Join Link** — Organizer shares an open link (`/e/:eventId/unirse#<token>`); anyone with it registers with name and email and gets the usual Invitation. No approval; registering with an email already in the Event re-sends that Participant's link; the Draw closes the link; "Cambiar enlace" replaces it; at most `MAX_PARTICIPANTS` (100) per Event and a light per-Event rate limit. Self-registered Participants are tagged for the Organizer, who still sets all Exclusions.
 7. ✅ **After the Draw** — Late Join, Withdrawal, Reset, email change with link rotation.
 8. ✅ **Delivery** — Delivery Status, Resend webhook for bounces, lost-link page with rate limit. Sending through Resend verified live; the webhook gets its live check once deployed (milestone 9).
-9. **Production readiness** — verified domain in Resend, deploy target, backups of the SQLite file.
+9. **Production readiness** — deploy on Fly.io with the SQLite file on a volume ([ADR 0003](./adr/0003-deploy-on-fly-with-sqlite.md)); domain bought at Cloudflare Registrar and verified in Resend (sending from a `mail.` subdomain); Litestream backups to Cloudflare R2; the API serves the built frontend; production settings (`NODE_ENV=production`, `LINK_SECRET`, `APP_URL`, `MAIL_FROM`); Resend webhook pointed at the real URL and checked live.
 
 ## Open items
 
-- Deploy target for the API and SQLite file (decides where the database lives).
+- Domain name: not chosen yet.

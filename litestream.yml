@@ -1,0 +1,10 @@
+# Credentials come from LITESTREAM_ACCESS_KEY_ID and LITESTREAM_SECRET_ACCESS_KEY (Fly secrets).
+dbs:
+  - path: /data/secret-santa.db
+    replicas:
+      - type: s3
+        bucket: ${R2_BUCKET}
+        path: secret-santa.db
+        endpoint: ${R2_ENDPOINT}
+        region: auto
+        force-path-style: true
