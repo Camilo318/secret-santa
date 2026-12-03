@@ -9,9 +9,19 @@ export function HomePage() {
       <div className="min-h-svh wash">
         <div className="hero-in mx-auto flex w-full max-w-200 flex-col px-6 pt-16 pb-16">
           <p className="text-[15px] font-medium">Secret Claus</p>
-          <h1 className="mt-8 max-w-[12ch] font-heading text-display-sm text-balance sm:text-[3rem] sm:leading-[1.08] sm:tracking-[-0.03em] lg:text-display">
-            El sorteo se queda en secreto.
-          </h1>
+
+          <div className="mt-8 flex items-end gap-3 sm:gap-6">
+            <h1 className="min-w-0 max-w-[12ch] font-heading text-display-sm text-balance sm:text-[3rem] sm:leading-[1.08] sm:tracking-[-0.03em] lg:text-display">
+              El sorteo se queda en secreto.
+            </h1>
+            <img
+              src="/elf-256.png"
+              alt=""
+              width={256}
+              height={256}
+              className="w-20 shrink-0 select-none sm:w-32 lg:w-40"
+            />
+          </div>
           <p className="mt-5 max-w-152 text-prose text-muted-foreground">
             Cada persona recibe un enlace por correo. Ahí escribe lo que quiere
             y, después del sorteo, ve solo a quién le regala.

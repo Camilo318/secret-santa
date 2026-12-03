@@ -119,10 +119,21 @@ export function JoinPage() {
   return (
     <PageShell>
       <header className="flex flex-col gap-2">
-        <p className="text-muted-foreground">Te invitaron a Secret Claus</p>
-        <h1 className="font-heading text-display-sm text-balance">
-          {event.name}
-        </h1>
+        <div className="flex w-fit max-w-full items-start gap-3">
+          <div className="min-w-0">
+            <p className="text-muted-foreground">Te invitaron a Secret Claus</p>
+            <h1 className="font-heading text-display-sm text-balance">
+              {event.name}
+            </h1>
+          </div>
+          <img
+            src="/rabbit-256.png"
+            alt=""
+            width={256}
+            height={256}
+            className="w-20 shrink-0 select-none"
+          />
+        </div>
         {facts.length > 0 && (
           <ul className="flex flex-col gap-1 text-muted-foreground">
             {facts.map((fact) => (

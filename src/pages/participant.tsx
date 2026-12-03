@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { HourglassIcon } from "lucide-react"
 import { useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { WISHLIST_MAX_LENGTH, type ParticipantPageView } from "@shared/api"
@@ -11,6 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -64,9 +64,9 @@ export function ParticipantPage() {
           <AlertTitle>Enlace no válido</AlertTitle>
           <AlertDescription>
             Este enlace ya no funciona. Abre el correo más reciente que te llegó
-            de Secret Claus. Si no lo encuentras, abre el enlace de
-            inscripción que compartieron en el grupo y pide tu enlace de nuevo,
-            o escríbele a quien organiza.
+            de Secret Claus. Si no lo encuentras, abre el enlace de inscripción
+            que compartieron en el grupo y pide tu enlace de nuevo, o escríbele
+            a quien organiza.
           </AlertDescription>
         </Alert>
       </PageShell>
@@ -109,7 +109,18 @@ export function ParticipantPage() {
         <Card>
           <CardHeader>
             <CardDescription>Te tocó regalarle a</CardDescription>
-            <p className="font-heading text-display-sm">{recipient.name}</p>
+            <p className="font-heading text-display-sm text-balance">
+              {recipient.name}
+            </p>
+            <CardAction className="self-end">
+              <img
+                src="/santa-claus-alt-256.png"
+                alt=""
+                width={256}
+                height={256}
+                className="w-20 select-none sm:w-24"
+              />
+            </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
             <h2 className="font-medium">Su lista de deseos</h2>
@@ -124,13 +135,21 @@ export function ParticipantPage() {
           </CardContent>
         </Card>
       ) : (
-        <Alert>
-          <HourglassIcon />
-          <AlertTitle>El sorteo aún no se ha hecho</AlertTitle>
-          <AlertDescription>
-            Te avisaremos por correo cuando sepas a quién le regalas. Mientras
-            tanto, escribe tu lista de deseos.
-          </AlertDescription>
+        <Alert className="flex items-center gap-3 px-3 py-3 sm:px-4">
+          <img
+            src="/fox-256.png"
+            alt=""
+            width={256}
+            height={256}
+            className="w-16 shrink-0 select-none sm:w-20"
+          />
+          <div className="min-w-0">
+            <AlertTitle>El sorteo aún no se ha hecho</AlertTitle>
+            <AlertDescription>
+              Te avisaremos por correo cuando sepas a quién le regalas. Mientras
+              tanto, escribe tu lista de deseos.
+            </AlertDescription>
+          </div>
         </Alert>
       )}
 
@@ -154,7 +173,8 @@ function ExclusionsCard({
       <CardHeader>
         <CardTitle>Exclusiones</CardTitle>
         <CardDescription>
-          Quién no puede regalarle a quién. Solo quien organiza puede cambiarlas.
+          Quién no puede regalarle a quién. Solo quien organiza puede
+          cambiarlas.
         </CardDescription>
       </CardHeader>
       <CardContent>
