@@ -7,12 +7,12 @@ export function HomePage() {
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <div className="min-h-svh wash">
-        <div className="hero-in mx-auto flex w-full max-w-[50rem] flex-col px-6 pt-16 pb-16">
+        <div className="hero-in mx-auto flex w-full max-w-200 flex-col px-6 pt-16 pb-16">
           <p className="text-[15px] font-medium">Secret Claus</p>
           <h1 className="mt-8 max-w-[12ch] font-heading text-display-sm text-balance sm:text-[3rem] sm:leading-[1.08] sm:tracking-[-0.03em] lg:text-display">
             El sorteo se queda en secreto.
           </h1>
-          <p className="mt-5 max-w-[38rem] text-prose text-muted-foreground">
+          <p className="mt-5 max-w-152 text-prose text-muted-foreground">
             Cada persona recibe un enlace por correo. Ahí escribe lo que quiere
             y, después del sorteo, ve solo a quién le regala.
           </p>
@@ -23,7 +23,7 @@ export function HomePage() {
             Crear evento
           </Link>
 
-          {myEvents.length > 0 && (
+          {myEvents.length > 0 ? (
             <section className="mt-16">
               <h2 className="font-heading text-heading">Mis eventos</h2>
               <ul className="mt-4 border-t border-hairline">
@@ -39,6 +39,12 @@ export function HomePage() {
                 ))}
               </ul>
             </section>
+          ) : (
+            <section className="mt-16">
+              <p className="text-prose text-muted-foreground">
+                No tienes ningún evento. Crea uno para empezar.
+              </p>
+            </section>
           )}
         </div>
       </div>
@@ -48,8 +54,8 @@ export function HomePage() {
           aria-hidden
           className="pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(55%_75%_at_100%_100%,rgba(139,92,246,0.35),transparent)]"
         />
-        <div className="relative mx-auto w-full max-w-[50rem] px-6 py-16">
-          <p className="max-w-[22rem] font-heading text-[1.75rem] leading-[1.3] font-medium tracking-[-0.02em] sm:text-heading">
+        <div className="relative mx-auto w-full max-w-200 px-6 py-16">
+          <p className="max-w-88 font-heading text-[1.75rem] leading-[1.3] font-medium tracking-[-0.02em] sm:text-heading">
             Primero invitas al grupo. Cada quien escribe lo que quiere. Cuando
             estás listo, sorteas.
           </p>

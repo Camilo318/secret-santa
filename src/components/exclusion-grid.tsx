@@ -66,7 +66,7 @@ export function ExclusionGrid({
                     return (
                       <td key={recipient.id} className="p-0">
                         <span
-                          className="block size-8 rounded-md bg-muted"
+                          className="block size-6 rounded-md bg-muted md:size-8"
                           aria-label={`${giver.name} no puede regalarse a sí mismo`}
                         />
                       </td>
@@ -80,7 +80,7 @@ export function ExclusionGrid({
                   const names = `${giver.name} y ${recipient.name}`
                   const label = `${names}: ${excluded ? "excluidos" : "permitido"}`
                   const className = cn(
-                    "flex size-8 items-center justify-center rounded-md text-background",
+                    "flex size-6 items-center justify-center rounded-md text-background md:size-8",
                     excluded ? "bg-destructive" : "bg-success"
                   )
                   const icon = excluded ? (

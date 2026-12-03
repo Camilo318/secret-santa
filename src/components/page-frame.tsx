@@ -12,7 +12,7 @@ export function PageFrame({
     <div className="flex min-h-svh flex-col bg-background">
       <main
         className={cn(
-          "mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 pt-6 pb-16",
+          "mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 pt-6 pb-16 xl:max-w-3xl",
           className
         )}
       >

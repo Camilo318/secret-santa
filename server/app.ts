@@ -12,8 +12,18 @@ import {
   type JoinResponse,
   type LostLinkResponse,
 } from "../shared/api"
-import { checkFeasibility, draw, spliceJoin, spliceWithdraw } from "../shared/draw"
-import { cleanName, emailKey, MAX_PARTICIPANTS, nameKey } from "../shared/participants"
+import {
+  checkFeasibility,
+  draw,
+  spliceJoin,
+  spliceWithdraw,
+} from "../shared/draw"
+import {
+  cleanName,
+  emailKey,
+  MAX_PARTICIPANTS,
+  nameKey,
+} from "../shared/participants"
 import type { Config } from "./config"
 import type { Db } from "./db"
 import { assignments, events, participants } from "./db/schema"
@@ -103,16 +113,21 @@ const lostLinkBody = z.object({ email })
 
 const exclusionsBody = z.object({ excludedIds: participantIds })
 
-const wishlistBody = z.object({ wishlist: z.string().trim().max(WISHLIST_MAX_LENGTH) })
+const wishlistBody = z.object({
+  wishlist: z.string().trim().max(WISHLIST_MAX_LENGTH),
+})
 
 function fail(c: Context, status: ContentfulStatusCode, error: ApiErrorCode) {
   return c.json({ error }, status)
 }
 
-const bearerToken = (c: Context) => c.req.header("Authorization")?.match(/^Bearer (.+)$/)?.[1]
+const bearerToken = (c: Context) =>
+  c.req.header("Authorization")?.match(/^Bearer (.+)$/)?.[1]
 
 type AdminEnv = { Variables: { event: EventRow } }
-type ParticipantEnv = { Variables: { event: EventRow; participant: ParticipantRow } }
+type ParticipantEnv = {
+  Variables: { event: EventRow; participant: ParticipantRow }
+}
 
 export function createApp({
   db,
@@ -128,8 +143,14 @@ export function createApp({
     joinLinkToken(config.linkSecret, event.id, event.joinVersion)
   const adminView = (eventId: string) => loadAdminView(db, eventId, joinTokenOf)
   const allowJoin = createRateLimiter(joinLimit)
-  const allowResendTo = createRateLimiter({ limit: 3, windowMs: 60 * 60 * 1000 })
-  const allowOrganizerResend = createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 })
+  const allowResendTo = createRateLimiter({
+    limit: 3,
+    windowMs: 60 * 60 * 1000,
+  })
+  const allowOrganizerResend = createRateLimiter({
+    limit: 5,
+    windowMs: 60 * 60 * 1000,
+  })
 
   type NewParticipant = {
     name: string
@@ -138,7 +159,12 @@ export function createApp({
     selfRegistered: boolean
   }
 
-  const insertParticipantRow = (tx: Tx, eventId: string, id: string, input: NewParticipant) => {
+  const insertParticipantRow = (
+    tx: Tx,
+    eventId: string,
+    id: string,
+    input: NewParticipant
+  ) => {
     const [row] = tx
       .insert(participants)
       .values({
@@ -158,7 +184,9 @@ export function createApp({
   }
 
   const insertParticipant = (event: EventRow, input: NewParticipant) =>
-    db.transaction((tx) => insertParticipantRow(tx, event.id, crypto.randomUUID(), input))
+    db.transaction((tx) =>
+      insertParticipantRow(tx, event.id, crypto.randomUUID(), input)
+    )
 
   const requireAdmin = createMiddleware<AdminEnv>(async (c, next) => {
     const token = bearerToken(c)
@@ -168,7 +196,12 @@ export function createApp({
         ? db
             .select()
             .from(events)
-            .where(and(eq(events.id, eventId), eq(events.adminTokenHash, hashToken(token))))
+            .where(
+              and(
+                eq(events.id, eventId),
+                eq(events.adminTokenHash, hashToken(token))
+              )
+            )
             .get()
         : undefined
     if (!event) return fail(c, 401, "unauthorized")
@@ -181,51 +214,95 @@ export function createApp({
     await next()
   })
 
-  const requireParticipant = createMiddleware<ParticipantEnv>(async (c, next) => {
-    const token = bearerToken(c)
-    const participant = token
-      ? db
+  const requireParticipant = createMiddleware<ParticipantEnv>(
+    async (c, next) => {
+      const token = bearerToken(c)
+      const participant = token
+        ? db
+            .select()
+            .from(participants)
+            .where(eq(participants.linkTokenHash, hashToken(token)))
+            .get()
+        : undefined
+      if (!participant) return fail(c, 401, "unauthorized")
+      c.set("participant", participant)
+      c.set(
+        "event",
+        db
           .select()
-          .from(participants)
-          .where(eq(participants.linkTokenHash, hashToken(token)))
-          .get()
-      : undefined
-    if (!participant) return fail(c, 401, "unauthorized")
-    c.set("participant", participant)
-    c.set("event", db.select().from(events).where(eq(events.id, participant.eventId)).get()!)
-    await next()
-  })
+          .from(events)
+          .where(eq(events.id, participant.eventId))
+          .get()!
+      )
+      await next()
+    }
+  )
 
   const sendInvitation = (event: EventRow, participant: ParticipantRow) =>
     deliver(
       db,
       mailer,
       { eventId: event.id, participantId: participant.id, kind: "invitation" },
-      invitationEmail(participant.email, participant.name, event, participantUrl(participant)),
+      invitationEmail(
+        participant.email,
+        participant.name,
+        event,
+        participantUrl(participant)
+      )
     )
 
   const sendResultNotice = (event: EventRow, participant: ParticipantRow) =>
     deliver(
       db,
       mailer,
-      { eventId: event.id, participantId: participant.id, kind: "result_notice" },
-      resultNoticeEmail(participant.email, participant.name, event, participantUrl(participant)),
+      {
+        eventId: event.id,
+        participantId: participant.id,
+        kind: "result_notice",
+      },
+      resultNoticeEmail(
+        participant.email,
+        participant.name,
+        event,
+        participantUrl(participant)
+      )
     )
 
-  const sendAssignmentChanged = (event: EventRow, participant: ParticipantRow) =>
+  const sendAssignmentChanged = (
+    event: EventRow,
+    participant: ParticipantRow
+  ) =>
     deliver(
       db,
       mailer,
-      { eventId: event.id, participantId: participant.id, kind: "assignment_changed" },
-      assignmentChangedEmail(participant.email, participant.name, event.name, participantUrl(participant)),
+      {
+        eventId: event.id,
+        participantId: participant.id,
+        kind: "assignment_changed",
+      },
+      assignmentChangedEmail(
+        participant.email,
+        participant.name,
+        event.name,
+        participantUrl(participant)
+      )
     )
 
   const sendResetNotice = (event: EventRow, participant: ParticipantRow) =>
     deliver(
       db,
       mailer,
-      { eventId: event.id, participantId: participant.id, kind: "reset_notice" },
-      resetNoticeEmail(participant.email, participant.name, event.name, participantUrl(participant)),
+      {
+        eventId: event.id,
+        participantId: participant.id,
+        kind: "reset_notice",
+      },
+      resetNoticeEmail(
+        participant.email,
+        participant.name,
+        event.name,
+        participantUrl(participant)
+      )
     )
 
   const sendLinkResend = (event: EventRow, participant: ParticipantRow) =>
@@ -233,84 +310,124 @@ export function createApp({
       db,
       mailer,
       { eventId: event.id, participantId: participant.id, kind: "link_resend" },
-      linkResendEmail(participant.email, participant.name, event.name, participantUrl(participant)),
+      linkResendEmail(
+        participant.email,
+        participant.name,
+        event.name,
+        participantUrl(participant)
+      )
     )
 
   /** The Giver a Splice moved has a new Assignment they have not seen yet. */
   const markUnviewed = (tx: Tx, participantId: string) =>
-    tx.update(participants).set({ viewedAt: null }).where(eq(participants.id, participantId)).run()
+    tx
+      .update(participants)
+      .set({ viewedAt: null })
+      .where(eq(participants.id, participantId))
+      .run()
 
   const admin = new Hono<AdminEnv>()
     .use(requireAdmin)
     .get("/", (c) => c.json(adminView(c.get("event").id)))
     .patch("/", zValidator("json", eventDetails), (c) => {
       const eventId = c.get("event").id
-      db.update(events).set(c.req.valid("json")).where(eq(events.id, eventId)).run()
+      db.update(events)
+        .set(c.req.valid("json"))
+        .where(eq(events.id, eventId))
+        .run()
       return c.json(adminView(eventId))
     })
     .delete("/", (c) => {
-      db.delete(events).where(eq(events.id, c.get("event").id)).run()
+      db.delete(events)
+        .where(eq(events.id, c.get("event").id))
+        .run()
       return c.body(null, 204)
     })
-    .post("/participants", zValidator("json", addParticipantBody), async (c) => {
-      const event = c.get("event")
-      const body = c.req.valid("json")
+    .post(
+      "/participants",
+      zValidator("json", addParticipantBody),
+      async (c) => {
+        const event = c.get("event")
+        const body = c.req.valid("json")
 
-      const duplicate = findDuplicate(db, event.id, body)
-      if (duplicate) return fail(c, 409, duplicate)
-      const known = participantIdsOf(db, event.id)
-      if (!body.excludedIds.every((id) => known.has(id))) {
-        return fail(c, 400, "unknown_participant")
-      }
-      if (known.size >= MAX_PARTICIPANTS) return fail(c, 409, "event_full")
-      const input = { ...body, selfRegistered: false }
+        const duplicate = findDuplicate(db, event.id, body)
+        if (duplicate) return fail(c, 409, duplicate)
+        const known = participantIdsOf(db, event.id)
+        if (!body.excludedIds.every((id) => known.has(id))) {
+          return fail(c, 400, "unknown_participant")
+        }
+        if (known.size >= MAX_PARTICIPANTS) return fail(c, 409, "event_full")
+        const input = { ...body, selfRegistered: false }
 
-      if (event.status === "draft") {
-        const participant = insertParticipant(event, input)
-        await sendInvitation(event, participant)
+        if (event.status === "draft") {
+          const participant = insertParticipant(event, input)
+          await sendInvitation(event, participant)
+          return c.json(adminView(event.id), 201)
+        }
+
+        // Late Join (ADR 0001): A→B becomes A→newcomer→B.
+        const id = crypto.randomUUID()
+        const pairs = [
+          ...exclusionsOf(db, event.id),
+          ...body.excludedIds.map((other): [string, string] => [id, other]),
+        ]
+        const viewed = new Set(
+          participantsOf(db, event.id)
+            .filter((p) => p.viewedAt)
+            .map((p) => p.id)
+        )
+        const splice = spliceJoin(
+          assignmentsOf(db, event.id),
+          id,
+          pairs,
+          viewed
+        )
+        if (!splice.ok) return fail(c, 409, "reset_required")
+
+        const movedGiverId = splice.removed.giverId
+        const newcomer = db.transaction((tx) => {
+          const row = insertParticipantRow(tx, event.id, id, input)
+          tx.delete(assignments)
+            .where(
+              and(
+                eq(assignments.eventId, event.id),
+                eq(assignments.giverId, movedGiverId)
+              )
+            )
+            .run()
+          tx.insert(assignments)
+            .values(splice.added.map((a) => ({ eventId: event.id, ...a })))
+            .run()
+          markUnviewed(tx, movedGiverId)
+          return row
+        })
+
+        await Promise.all([
+          sendResultNotice(event, newcomer),
+          sendAssignmentChanged(
+            event,
+            findParticipant(db, event.id, movedGiverId)!
+          ),
+        ])
         return c.json(adminView(event.id), 201)
       }
-
-      // Late Join (ADR 0001): A→B becomes A→newcomer→B.
-      const id = crypto.randomUUID()
-      const pairs = [
-        ...exclusionsOf(db, event.id),
-        ...body.excludedIds.map((other): [string, string] => [id, other]),
-      ]
-      const viewed = new Set(participantsOf(db, event.id).filter((p) => p.viewedAt).map((p) => p.id))
-      const splice = spliceJoin(assignmentsOf(db, event.id), id, pairs, viewed)
-      if (!splice.ok) return fail(c, 409, "reset_required")
-
-      const movedGiverId = splice.removed.giverId
-      const newcomer = db.transaction((tx) => {
-        const row = insertParticipantRow(tx, event.id, id, input)
-        tx.delete(assignments)
-          .where(and(eq(assignments.eventId, event.id), eq(assignments.giverId, movedGiverId)))
-          .run()
-        tx.insert(assignments)
-          .values(splice.added.map((a) => ({ eventId: event.id, ...a })))
-          .run()
-        markUnviewed(tx, movedGiverId)
-        return row
-      })
-
-      await Promise.all([
-        sendResultNotice(event, newcomer),
-        sendAssignmentChanged(event, findParticipant(db, event.id, movedGiverId)!),
-      ])
-      return c.json(adminView(event.id), 201)
-    })
+    )
     .patch(
       "/participants/:participantId",
       zValidator("json", updateParticipantBody),
       async (c) => {
         const event = c.get("event")
-        const participant = findParticipant(db, event.id, c.req.param("participantId"))
+        const participant = findParticipant(
+          db,
+          event.id,
+          c.req.param("participantId")
+        )
         if (!participant) return fail(c, 404, "unknown_participant")
         const body = c.req.valid("json")
 
         const emailChanged =
-          body.email !== undefined && emailKey(body.email) !== participant.emailKey
+          body.email !== undefined &&
+          emailKey(body.email) !== participant.emailKey
 
         const duplicate = findDuplicate(db, event.id, body, participant.id)
         if (duplicate) return fail(c, 409, duplicate)
@@ -319,8 +436,14 @@ export function createApp({
         const [updated] = db
           .update(participants)
           .set({
-            ...(body.name !== undefined && { name: body.name, nameKey: nameKey(body.name) }),
-            ...(body.email !== undefined && { email: body.email, emailKey: emailKey(body.email) }),
+            ...(body.name !== undefined && {
+              name: body.name,
+              nameKey: nameKey(body.name),
+            }),
+            ...(body.email !== undefined && {
+              email: body.email,
+              emailKey: emailKey(body.email),
+            }),
             ...(emailChanged && {
               linkVersion,
               linkTokenHash: linkFor(participant.id, linkVersion).hash,
@@ -336,11 +459,15 @@ export function createApp({
             : sendInvitation(event, updated))
         }
         return c.json(adminView(event.id))
-      },
+      }
     )
     .delete("/participants/:participantId", async (c) => {
       const event = c.get("event")
-      const participant = findParticipant(db, event.id, c.req.param("participantId"))
+      const participant = findParticipant(
+        db,
+        event.id,
+        c.req.param("participantId")
+      )
       if (!participant) return fail(c, 404, "unknown_participant")
 
       if (event.status === "draft") {
@@ -352,7 +479,7 @@ export function createApp({
       const splice = spliceWithdraw(
         assignmentsOf(db, event.id),
         participant.id,
-        exclusionsOf(db, event.id),
+        exclusionsOf(db, event.id)
       )
       if (!splice.ok) return fail(c, 409, "reset_required")
 
@@ -364,9 +491,9 @@ export function createApp({
               eq(assignments.eventId, event.id),
               or(
                 eq(assignments.giverId, participant.id),
-                eq(assignments.recipientId, participant.id),
-              ),
-            ),
+                eq(assignments.recipientId, participant.id)
+              )
+            )
           )
           .run()
         tx.insert(assignments)
@@ -376,14 +503,22 @@ export function createApp({
         tx.delete(participants).where(eq(participants.id, participant.id)).run()
       })
 
-      await sendAssignmentChanged(event, findParticipant(db, event.id, movedGiverId)!)
+      await sendAssignmentChanged(
+        event,
+        findParticipant(db, event.id, movedGiverId)!
+      )
       return c.json(adminView(event.id))
     })
     .post("/participants/:participantId/resend", async (c) => {
       const event = c.get("event")
-      const participant = findParticipant(db, event.id, c.req.param("participantId"))
+      const participant = findParticipant(
+        db,
+        event.id,
+        c.req.param("participantId")
+      )
       if (!participant) return fail(c, 404, "unknown_participant")
-      if (!allowOrganizerResend(participant.id)) return fail(c, 429, "rate_limited")
+      if (!allowOrganizerResend(participant.id))
+        return fail(c, 429, "rate_limited")
       await (event.status === "drawn"
         ? sendResultNotice(event, participant)
         : sendInvitation(event, participant))
@@ -395,23 +530,33 @@ export function createApp({
       zValidator("json", exclusionsBody),
       (c) => {
         const event = c.get("event")
-        const participant = findParticipant(db, event.id, c.req.param("participantId"))
+        const participant = findParticipant(
+          db,
+          event.id,
+          c.req.param("participantId")
+        )
         if (!participant) return fail(c, 404, "unknown_participant")
         const { excludedIds } = c.req.valid("json")
         const known = participantIdsOf(db, event.id)
-        if (!excludedIds.every((id) => known.has(id) && id !== participant.id)) {
+        if (
+          !excludedIds.every((id) => known.has(id) && id !== participant.id)
+        ) {
           return fail(c, 400, "unknown_participant")
         }
-        db.transaction((tx) => replaceExclusions(tx, event.id, participant.id, excludedIds))
+        db.transaction((tx) =>
+          replaceExclusions(tx, event.id, participant.id, excludedIds)
+        )
         return c.json(adminView(event.id))
-      },
+      }
     )
     .post("/draw", requireDraft, async (c) => {
       const eventId = c.get("event").id
       const people = participantsOf(db, eventId)
       const ids = people.map((p) => p.id)
       const pairs = exclusionsOf(db, eventId)
-      const result = checkFeasibility(ids, pairs).feasible ? draw(ids, pairs) : null
+      const result = checkFeasibility(ids, pairs).feasible
+        ? draw(ids, pairs)
+        : null
       if (!result) return fail(c, 409, "not_feasible")
 
       const drawn = db.transaction((tx) => {
@@ -421,7 +566,10 @@ export function createApp({
           .where(and(eq(events.id, eventId), eq(events.status, "draft")))
           .returning()
           .all()
-        if (row) tx.insert(assignments).values(result.map((a) => ({ eventId, ...a }))).run()
+        if (row)
+          tx.insert(assignments)
+            .values(result.map((a) => ({ eventId, ...a })))
+            .run()
         return row
       })
       if (!drawn) return fail(c, 409, "event_drawn")
@@ -465,7 +613,9 @@ export function createApp({
   const requireJoinLink = createMiddleware<AdminEnv>(async (c, next) => {
     const token = bearerToken(c)
     const eventId = c.req.param("eventId")
-    const event = eventId ? db.select().from(events).where(eq(events.id, eventId)).get() : undefined
+    const event = eventId
+      ? db.select().from(events).where(eq(events.id, eventId)).get()
+      : undefined
     if (!token || !event || !tokensMatch(token, joinTokenOf(event))) {
       return fail(c, 401, "unauthorized")
     }
@@ -475,7 +625,11 @@ export function createApp({
 
   const join = new Hono<AdminEnv>()
     .use(requireJoinLink)
-    .get("/", (c) => c.json({ event: toPublicEventView(c.get("event")) } satisfies JoinPageView))
+    .get("/", (c) =>
+      c.json({
+        event: toPublicEventView(c.get("event")),
+      } satisfies JoinPageView)
+    )
     .post("/", zValidator("json", joinBody), async (c) => {
       const event = c.get("event")
       if (event.status === "drawn") return fail(c, 409, "event_drawn")
@@ -486,23 +640,39 @@ export function createApp({
       if (existing) {
         if (!allowResendTo(existing.id)) return fail(c, 429, "rate_limited")
         const delivery = await sendLinkResend(event, existing)
-        return c.json({ result: "already_registered", delivery } satisfies JoinResponse)
+        return c.json({
+          result: "already_registered",
+          delivery,
+        } satisfies JoinResponse)
       }
-      if (findDuplicate(db, event.id, { name: body.name })) return fail(c, 409, "duplicate_name")
+      if (findDuplicate(db, event.id, { name: body.name }))
+        return fail(c, 409, "duplicate_name")
       if (participantIdsOf(db, event.id).size >= MAX_PARTICIPANTS) {
         return fail(c, 409, "event_full")
       }
 
-      const participant = insertParticipant(event, { ...body, excludedIds: [], selfRegistered: true })
+      const participant = insertParticipant(event, {
+        ...body,
+        excludedIds: [],
+        selfRegistered: true,
+      })
       const delivery = await sendInvitation(event, participant)
-      return c.json({ result: "registered", delivery } satisfies JoinResponse, 201)
+      return c.json(
+        { result: "registered", delivery } satisfies JoinResponse,
+        201
+      )
     })
     // Lost link: works before and after the Draw, for anyone holding the Join Link.
     .post("/resend", zValidator("json", lostLinkBody), async (c) => {
       const event = c.get("event")
       if (!allowJoin(event.id)) return fail(c, 429, "rate_limited")
-      const participant = findParticipantByEmail(db, event.id, c.req.valid("json").email)
-      if (!participant) return c.json({ found: false } satisfies LostLinkResponse)
+      const participant = findParticipantByEmail(
+        db,
+        event.id,
+        c.req.valid("json").email
+      )
+      if (!participant)
+        return c.json({ found: false } satisfies LostLinkResponse)
       if (!allowResendTo(participant.id)) return fail(c, 429, "rate_limited")
       await sendLinkResend(event, participant)
       return c.json({ found: true } satisfies LostLinkResponse)
@@ -526,7 +696,10 @@ export function createApp({
     .put("/wishlist", zValidator("json", wishlistBody), (c) => {
       const [participant] = db
         .update(participants)
-        .set({ wishlist: c.req.valid("json").wishlist, wishlistUpdatedAt: new Date() })
+        .set({
+          wishlist: c.req.valid("json").wishlist,
+          wishlistUpdatedAt: new Date(),
+        })
         .where(eq(participants.id, c.get("participant").id))
         .returning()
         .all()
@@ -550,7 +723,7 @@ export function createApp({
         db,
         mailer,
         { eventId: event.id, participantId: null, kind: "admin_link" },
-        adminLinkEmail(event.organizerEmail, event.name, adminUrl),
+        adminLinkEmail(event.organizerEmail, event.name, adminUrl)
       )
       const response: CreateEventResponse = {
         eventId: event.id,
